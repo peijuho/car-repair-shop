@@ -81,14 +81,17 @@ function open(html,keys={},cls=''){const el=document.createElement('div');el.cla
  const L={el,keys,back:document.activeElement};layers.push(L);L.close=()=>{const i=layers.indexOf(L);if(i<0)return;layers.splice(i,1);el.remove();if(L.back?.isConnected)L.back.focus({preventScroll:true})};
  /* 滑鼠點功能鍵時不搶走游標，才知道要查哪一欄；未確認的輸入先寫入 */
  el.addEventListener('mousedown',e=>{if(e.target.closest('.keys [data-key]'))e.preventDefault()});
- el.addEventListener('click',e=>{const b=e.target.closest('[data-key]');if(!b)return;const a=document.activeElement;if(b.closest('.keys')&&a?._dirty&&a.matches('input')&&el.contains(a)){a._dirty=false;a.dispatchEvent(new Event('change',{bubbles:true}))}if(layers.at(-1)===L)fire(L,b.dataset.key)});return L}
+ el.addEventListener('click',e=>{const b=e.target.closest('[data-key]');if(!b)return;const a=document.activeElement;if(b.closest('.keys'))settle(L,a,b.dataset.key);if(layers.at(-1)===L)fire(L,b.dataset.key)});return L}
+/* 按功能鍵前先確認正在輸入的欄位。用離開欄位觸發瀏覽器自己的 change，只會處理一次 */
+let pressing='';
+function settle(L,a,k){if(!a?._dirty||!a.matches?.('input')||!L.el.contains(a))return;pressing=k;try{a.blur()}finally{pressing=''}const t=layers.at(-1);if(t===L)a.focus();else t.back=a}
 async function fire(L,k){const f=L.keys[k];if(!f||L.busy)return;L.busy=true;try{await f()}catch(e){console.error(e);await msg(e.message);reloadIf(e)}finally{L.busy=false}}
 const reloadIf=e=>{if(e.reload){idb=null;location.reload()}};
 document.addEventListener('keydown',e=>{if(e.isComposing||e.keyCode==229)return;
  if($('#print').classList.contains('on')){if(e.key=='Escape'){e.preventDefault();closePrint()}else if(e.key=='F7'||e.key=='Enter'){e.preventDefault();doPrint()}return}
  const L=layers.at(-1);if(!L)return;const k=(e.ctrlKey||e.altKey?'Ctrl+':'')+e.key,a=document.activeElement;
  if(/^F([1-9]|10)$/.test(e.key))e.preventDefault();
- if(L.keys[k]){e.preventDefault();if(a?.matches?.('input')&&L.el.contains(a)&&/^(F\d+|Page|Ctrl\+Page|End)/.test(k)&&a._dirty){a._dirty=false;a.dispatchEvent(new Event('change',{bubbles:true}))}if(layers.at(-1)===L)fire(L,k);return}
+ if(L.keys[k]){e.preventDefault();if(/^(F\d+|Page|Ctrl\+Page|End)/.test(k))settle(L,a,k);if(layers.at(-1)===L)fire(L,k);return}
  if(L.raw?.(e))return;
  if(e.key=='Enter'&&a?.matches('input')&&L.el.contains(a)){e.preventDefault();step(L,a,e.shiftKey?-1:1)}
  else if((e.key=='ArrowDown'||e.key=='ArrowUp')&&a?.matches('input')&&L.el.contains(a)){e.preventDefault();const i=a.dataset.i;const t=i!=null&&$(`input[data-i="${+i+(e.key=='ArrowDown'?1:-1)}"][data-c="${a.dataset.c}"]`,L.el);if(t){t.focus();t.select()}else if(i==null||e.key=='ArrowUp')step(L,a,e.key=='ArrowDown'?1:-1)}});
