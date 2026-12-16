@@ -2,7 +2,7 @@ import asyncio,glob
 from playwright.async_api import async_playwright
 import pathlib,tempfile
 ROOT=pathlib.Path(__file__).resolve().parent.parent
-U=next((ROOT/'dist').glob('*.html')).as_uri()
+U=(ROOT/'server/web/index.html').as_uri()
 S=tempfile.mkdtemp()+'/'
 import os;os.makedirs(S,exist_ok=True)
 async def main():
