@@ -27,7 +27,7 @@ const MS={
  emp:{t:'員工資料建檔',f:[cd('員工代號'),{k:'name',l:'姓名',req:1},{k:'job',l:'職稱'},{k:'tel',l:'電話'},{k:'birth',l:'生日',t:'date'},{k:'hire',l:'到職日',t:'date'},{k:'quit',l:'離職日',t:'date'},{k:'note',l:'備註'}],c:['code','name','job','tel','hire','quit']},
  bad:{t:'不良品庫存建檔',auto:'B',f:[{k:'no',l:'單號',t:'code',key:1,req:1},{k:'date',l:'日期',t:'date',req:1},{k:'item',l:'零件代號',t:'code',look:'item',nm:1,req:1,must:1},{k:'qty',l:'數量',t:'num',min:0,req:1},{k:'vendor',l:'廠商代號',t:'code',look:'vendor',nm:1},{k:'why',l:'不良原因'},{k:'note',l:'處理情形',s2:1}],c:['no','date','item','qty','vendor','why','note'],tip:'存檔後會從庫存扣除數量'},
  cat:{t:'保養類別分析',f:simple('類別名稱'),c:['code','name'],ana:1,tip:'按 [F7] 可列印各類別的維修次數與金額分析'},
- pname:{t:'品名建檔',f:simple('品名'),c:['code','name'],tip:'常用品名或工作項目，維修單的品名欄按 [F1] 可直接帶入'},
+ pname:{t:'品名建檔',f:simple('品名'),c:['code','name'],tip:'常用品名或工作項目；在維修單的零件代號或品名欄按 [F1] 可查詢帶入'},
  model:{t:'車種建檔',f:[...simple('車種名稱'),{k:'maker',l:'廠牌'}],c:['code','name','maker']},
  feature:{t:'特徵建檔',f:simple('特徵'),c:['code','name'],tip:'例如車色、改裝、外觀特徵'},
  addr:{t:'地址片語建檔',f:simple('地址片語'),c:['code','name'],tip:'例如「臺北市中山區」，地址欄按 [F1] 可直接帶入'}};
@@ -109,7 +109,12 @@ function docScreen(t,init){return new Promise(ok=>{const K=DC[t],lab=hasLabor(t)
   else if(k=='orderNo'&&el.value){const r=D.order.get(code(el.value));if(r){q('vendor').value=r.vendor;q('taxType').value=r.taxType;names(g,F);lines=remain(r).map(l=>({code:l.code,name:l.name,qty:l.qty,price:l.price}));draw();dirty=true;hint(L,`已帶入訂單 ${r.no} 尚未進貨的項目`)}else hint(L,'查無此訂單',1)}});
  g.addEventListener('click',e=>{const b=e.target.closest('[data-look]'),x=e.target.closest('[data-del]');if(b)look(g,F,b.dataset.look);if(x)del(+x.dataset.del)});
  const del=i=>{if(i<0||!lines[i])return;lines.splice(i,1);draw();dirty=true;const z=$(`[data-i="${Math.min(i,lines.length-1)}"][data-c="code"]`,g);z.focus()};
- L.keys={F1:async()=>{const a=document.activeElement,c=a?.dataset?.c;if(c){const i=+a.dataset.i;if(c=='name'&&lab&&!lines[i].code&&D.pname.size){const r=await pick('查詢：品名',lookCols('pname'),all('pname'));if(r){lines[i].name=r.name;lines[i].qty||=1;lines[i].disc=100;rowUp(i)}}else{const r=await pick('查詢：庫存商品',lookCols('item'),all('item'));if(r){useItem(i,r);const z=$(`[data-i="${i}"][data-c="qty"]`,g);z.focus();z.select()}}return}
+ /* 零件代號與品名欄共用：庫存商品和「品名建檔」的品名一起查 */
+ const pickLine=async i=>{const rows=[...all('item').map(r=>({k:'庫存商品',r})),...all('pname').map(r=>({k:'品名',r}))],l=lines[i],w=l.code&&D.item.has(l.code)?'':code(l.code||l.name),has=w&&rows.some(x=>(x.r.code+' '+x.r.name).toUpperCase().includes(w));
+  const x=await pick('查詢：庫存商品與品名',[['類別',x=>x.k],['代號',x=>x.r.code],['品名',x=>x.r.name],['適用車種',x=>x.r.model||''],['售價',x=>x.k=='品名'?'':x.r.price,1],['庫存',x=>x.k=='品名'?'':stock().get(x.r.code),1]],rows,has?w:'');if(!x)return;
+  if(x.k=='品名'){Object.assign(l,{code:'',name:x.r.name,qty:l.qty||1});delete l.cost;if(lab&&l.disc==='')l.disc=100;rowUp(i)}else useItem(i,x.r);
+  const z=$(`[data-i="${i}"][data-c="${x.k=='品名'&&lab?'labor':'qty'}"]`,g);z.focus();z.select()};
+ L.keys={F1:async()=>{const a=document.activeElement,c=a?.dataset?.c;if(c){const i=+a.dataset.i;await pickLine(i);return}
    if(focusK()!='no'&&await look(g,F,focusK()))return;if(!await keep())return;const r=await pick(`查詢：${K.d}`,LC[t],all(t).slice().sort(by(d=>d.date+d.no)).reverse());if(r)load(r)},
   F2:save,F5:async()=>{if(!cur)return hint(L,'這張單據尚未存檔',1);if(all('pay').some(p=>p.ref==cur.no))throw Error('這張單據已有收付款紀錄。請先到「帳款處理」的現金收付款刪除該筆紀錄。');if(t=='order'&&all('purch').some(p=>p.orderNo==cur.no))throw Error('這張訂單已有進貨，不可刪除。若不再進貨，請在「結案」輸入 Y。');if(await ask(`確定刪除${K.d} ${cur.no}？刪除後無法復原。`)){await commit([['del',t,cur.no]]);fresh();hint(L,'單據已刪除')}},
   F6:async()=>{if(lab){const p=code(q('plate').value),r=await master('cust',findPlate(p)||{plate:p,name:q('name').value,tel:q('tel').value});if(r)useCar(r)}else await master('item')},

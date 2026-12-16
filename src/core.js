@@ -79,7 +79,9 @@ const partyName=k=>{const c=k.slice(2);return k[0]=='P'?D.cust.get(c)?.name||'':
 const layers=[];
 function open(html,keys={},cls=''){const el=document.createElement('div');el.className='layer '+cls;el.innerHTML=html;document.body.append(el);
  const L={el,keys,back:document.activeElement};layers.push(L);L.close=()=>{const i=layers.indexOf(L);if(i<0)return;layers.splice(i,1);el.remove();if(L.back?.isConnected)L.back.focus({preventScroll:true})};
- el.addEventListener('click',e=>{const b=e.target.closest('[data-key]');if(b)fire(L,b.dataset.key)});return L}
+ /* 滑鼠點功能鍵時不搶走游標，才知道要查哪一欄；未確認的輸入先寫入 */
+ el.addEventListener('mousedown',e=>{if(e.target.closest('.keys [data-key]'))e.preventDefault()});
+ el.addEventListener('click',e=>{const b=e.target.closest('[data-key]');if(!b)return;const a=document.activeElement;if(b.closest('.keys')&&a?._dirty&&a.matches('input')&&el.contains(a)){a._dirty=false;a.dispatchEvent(new Event('change',{bubbles:true}))}if(layers.at(-1)===L)fire(L,b.dataset.key)});return L}
 async function fire(L,k){const f=L.keys[k];if(!f||L.busy)return;L.busy=true;try{await f()}catch(e){console.error(e);await msg(e.message);reloadIf(e)}finally{L.busy=false}}
 const reloadIf=e=>{if(e.reload){idb=null;location.reload()}};
 document.addEventListener('keydown',e=>{if(e.isComposing||e.keyCode==229)return;
@@ -101,7 +103,7 @@ const ask=t=>dlg(t,[['Y 是',true,['y','Y']],['N 否',false,['n','N']]],false);
 function pick(title,cols,rows,q=''){return new Promise(ok=>{let list=[],i=0;const L=open(`<div class="box"><div><p>${h(title)}</p><input aria-label="搜尋" placeholder="輸入任何關鍵字搜尋" value="${h(q)}" style="height:2rem"><div class="sc"><table><thead><tr>${cols.map(c=>`<th class="${c[2]?'r':''}">${h(c[0])}</th>`).join('')}</tr></thead><tbody></tbody></table></div><div class="btns"><button type="button" data-key="Enter">Enter 選取</button><button type="button" data-key="Escape">Esc 取消</button></div></div></div>`,{},'shade pick');
  const inp=$('input',L.el),tb=$('tbody',L.el),end=v=>{L.close();ok(v)};const text=r=>cols.map(c=>c[1](r)).join(' ').toUpperCase();
  const draw=()=>{const w=code(inp.value).split(/\s+/).filter(Boolean);list=rows.filter(r=>{const t=text(r);return w.every(x=>t.includes(x)||t.replace(/-/g,'').includes(x.replace(/-/g,'')))}).slice(0,300);i=0;
-  tb.innerHTML=list.map((r,n)=>`<tr data-n="${n}">${cols.map(c=>`<td class="${c[2]?'r':''}">${h(c[2]?nf(c[1](r)):c[1](r))}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${cols.length}">沒有符合的資料</td></tr>`;mark()};
+  tb.innerHTML=list.map((r,n)=>`<tr data-n="${n}">${cols.map(c=>`<td class="${c[2]?'r':''}">${h(c[2]&&c[1](r)!==''?nf(c[1](r)):c[1](r))}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${cols.length}">沒有符合的資料</td></tr>`;mark()};
  const mark=()=>{$$('tr',tb).forEach((t,n)=>t.classList.toggle('on',n==i&&list.length>0));$('tr.on',tb)?.scrollIntoView({block:'nearest'})};
  const mv=n=>{i=Math.max(0,Math.min(list.length-1,i+n));mark()};
  Object.assign(L.keys,{Escape:()=>end(null),Enter:()=>{if(list[i])end(list[i])},ArrowDown:()=>mv(1),ArrowUp:()=>mv(-1),PageDown:()=>mv(12),PageUp:()=>mv(-12)});
