@@ -5,6 +5,10 @@
 - **資料庫版（建議）**：Windows 單一 exe，資料存成獨立的 SQLite 檔 `car.db`，每天自動備份。見 `使用說明.txt`。
 - **HTML 版**：單一 HTML 檔，資料存在瀏覽器，清除網站資料就會消失。
 
+## 下載
+
+Windows 10 版：開啟 [`download/car-repair-shop.exe`](download/car-repair-shop.exe)，按右上角的下載圖示。用法見 [`使用說明.txt`](使用說明.txt)。
+
 ## HTML 版使用
 
 用 Chrome 或 Edge 開啟 `dist/汽車修護廠管理系統.html`。
@@ -35,6 +39,8 @@ CGO_ENABLED=1 GOOS=windows GOARCH=amd64 CC=x86_64-w64-mingw32-gcc \
 ```
 
 測試：`pip install playwright && playwright install chromium`，再執行 `python test/e2e.py`（HTML 版）或 `python test/server_e2e.py <啟動指令檔> <結束指令> <資料夾>`（資料庫版）。
+
+全功能測試（逐項操作所有選單並核對數字）：`python test/all_features.py [網址]`，省略網址時測 HTML 版。
 
 ## 注意
 
