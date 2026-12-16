@@ -130,14 +130,18 @@ function cn(n){n=R(n);if(!n)return'零元整';const d='零壹貳參肆伍陸柒�
 const TB={cust:'plate',vendor:'code',item:'code',insurer:'code',emp:'code',bad:'no',cat:'code',pname:'code',model:'code',feature:'code',addr:'code',repair:'no',est:'no',purch:'no',ret:'no',order:'no',pay:'no',cfg:'k'};
 const D={};for(const t in TB)D[t]=new Map();
 let idb=null,V=0,_c={};
+/* 資料庫版：由本機程式（server/）提供，資料存成獨立的 car.db */
+const SRV=location.protocol=='http:'&&location.port=='18765';let rev=0;
+async function api(p,body){let r;try{r=await fetch('/api/'+p,{method:body===undefined?'GET':'POST',headers:{'X-Car':'1'},body:body===undefined?undefined:JSON.stringify(body)})}catch{throw Error('資料庫程式沒有回應，這次沒有存檔。\n\n請不要關閉這個畫面：先點桌面的「汽車修護廠管理系統」圖示重新啟動，再回來這裡存檔一次。')}
+ const j=await r.json().catch(()=>({error:'資料庫程式回應不正確'}));if(r.status==409)throw Object.assign(Error('資料已在另一個視窗更改過，這次沒有存檔。\n按確定後會重新載入最新資料，請再輸入一次。'),{reload:1});if(!r.ok)throw Error('存取失敗，資料沒有寫入：'+j.error);return j}
 const memo=(k,f)=>{if(_c.v!==V)_c={v:V};return _c[k]??=f()};
-function openDB(){return new Promise(ok=>{let done=r=>{done=()=>{};ok(r)};try{const q=indexedDB.open('car_repair_shop',1);
+function openDB(){if(SRV)return Promise.resolve({srv:1});return new Promise(ok=>{let done=r=>{done=()=>{};ok(r)};try{const q=indexedDB.open('car_repair_shop',1);
  q.onupgradeneeded=()=>{for(const t in TB)q.result.createObjectStore(t,{keyPath:TB[t]})};
  q.onsuccess=()=>done(q.result);q.onerror=()=>done(null);setTimeout(()=>done(null),6000)}catch{done(null)}})}
-async function loadAll(){if(!idb)return;const tx=idb.transaction(Object.keys(TB));
+async function loadAll(){if(!idb)return;if(SRV){const j=await api('all');for(const t in TB)D[t]=new Map((j.data[t]||[]).map(r=>[r[TB[t]],r]));rev=j.rev;V++;return}const tx=idb.transaction(Object.keys(TB));
  await Promise.all(Object.keys(TB).map(t=>new Promise((ok,no)=>{const q=tx.objectStore(t).getAll();q.onsuccess=()=>{D[t]=new Map(q.result.map(r=>[r[TB[t]],r]));ok()};q.onerror=()=>no(q.error)})));V++}
 /* ops: ['put',表,資料] ['del',表,鍵] ['clear',表]；同一交易，全部成功或全部不存 */
-async function commit(ops){if(idb)await new Promise((ok,no)=>{const tx=idb.transaction([...new Set(ops.map(o=>o[1]))],'readwrite',{durability:'strict'});
+async function commit(ops){if(SRV)rev=(await api('commit',{rev,ops:ops.map(([op,t,r])=>op=='put'?{op,t,k:r[TB[t]],v:r}:{op,t,k:r})})).rev;else if(idb)await new Promise((ok,no)=>{const tx=idb.transaction([...new Set(ops.map(o=>o[1]))],'readwrite',{durability:'strict'});
   for(const[a,t,r]of ops){const s=tx.objectStore(t);a=='put'?s.put(r):a=='del'?s.delete(r):s.clear()}
   tx.oncomplete=ok;tx.onerror=tx.onabort=()=>no(new Error('存檔失敗，資料沒有寫入：'+(tx.error?.message||'')))});
  for(const[a,t,r]of ops)a=='put'?D[t].set(r[TB[t]],structuredClone(r)):a=='del'?D[t].delete(r):D[t].clear();V++}
@@ -176,7 +180,8 @@ const layers=[];
 function open(html,keys={},cls=''){const el=document.createElement('div');el.className='layer '+cls;el.innerHTML=html;document.body.append(el);
  const L={el,keys,back:document.activeElement};layers.push(L);L.close=()=>{const i=layers.indexOf(L);if(i<0)return;layers.splice(i,1);el.remove();if(L.back?.isConnected)L.back.focus({preventScroll:true})};
  el.addEventListener('click',e=>{const b=e.target.closest('[data-key]');if(b)fire(L,b.dataset.key)});return L}
-async function fire(L,k){const f=L.keys[k];if(!f||L.busy)return;L.busy=true;try{await f()}catch(e){console.error(e);await msg(e.message)}finally{L.busy=false}}
+async function fire(L,k){const f=L.keys[k];if(!f||L.busy)return;L.busy=true;try{await f()}catch(e){console.error(e);await msg(e.message);reloadIf(e)}finally{L.busy=false}}
+const reloadIf=e=>{if(e.reload){idb=null;location.reload()}};
 document.addEventListener('keydown',e=>{if(e.isComposing||e.keyCode==229)return;
  if($('#print').classList.contains('on')){if(e.key=='Escape'){e.preventDefault();closePrint()}else if(e.key=='F7'||e.key=='Enter'){e.preventDefault();doPrint()}return}
  const L=layers.at(-1);if(!L)return;const k=(e.ctrlKey||e.altKey?'Ctrl+':'')+e.key,a=document.activeElement;
@@ -460,7 +465,13 @@ async function restore(){const f=await new Promise(ok=>{const i=document.createE
  if(o?.app!='car_repair_shop'||!o.data||Object.keys(TB).some(t=>!Array.isArray(o.data[t]??[])||(o.data[t]||[]).some(r=>typeof r?.[TB[t]]!='string')))throw Error('這不是本系統的備份檔');
  if(!await ask(`備份時間 ${new Date(o.time).toLocaleString('zh-TW')}\n維修單 ${o.data.repair?.length||0} 張、客戶 ${o.data.cust?.length||0} 筆\n\n還原會覆蓋目前全部資料，確定嗎？`))return;
  const ops=[];for(const t in TB){ops.push(['clear',t]);for(const r of o.data[t]||[])ops.push(['put',t,r])}await commit(ops);await msg('資料已還原')}
-async function backupMenu(){const b=D.cfg.get('bk')?.date,a=await dlg(`資料備份\n上次備份：${b?rd(b):'從未備份'}\n\n備份檔會存到「下載」資料夾，請再複製一份到隨身碟或雲端。`,[['立即備份','b'],['從備份還原','r'],['取消',0]],0);if(a=='b'){await backup();await msg('備份檔已送出下載，請到「下載」資料夾確認檔案。')}if(a=='r')await restore()}
+async function srvBackup(){const i=await api('info'),a=await dlg(`資料備份\n系統每天自動備份，保留最近 60 天。\n\n上次自動備份：${i.last}\n資料位置：${i.dir}\n第二備份位置：${i.ext||'未設定（建議設定隨身碟，硬碟故障時才救得回來）'}${i.extErr?'\n※ '+i.extErr:''}`,[['立即備份','b'],['設定第二備份位置','x'],['還原自動備份','r'],['開啟備份資料夾','o'],['匯出備份檔','e'],['匯入備份檔','i'],['取消',0]],0);
+ if(a=='b'){await api('backup',null);const j=await api('info');await msg(j.extErr?'電腦內備份完成，但 '+j.extErr:`備份完成：${j.last}`)}
+ if(a=='x'){const r=await form('第二備份位置（空白＝取消）\n例如隨身碟 E:\\修車廠備份',[{k:'p',l:'資料夾'}],{p:i.ext});if(r){await api('ext',r.p);await msg(r.p?'已設定，並完成第一次備份。':'已取消第二備份位置')}}
+ if(a=='r'){const r=await pick('選擇要還原的備份',[['檔名',x=>x.n],['日期',x=>{const m=x.n.match(/(\d{4})(\d\d)(\d\d)/);return m?rd(`${m[1]}-${m[2]}-${m[3]}`):''}]],i.list.map(n=>({n})));if(r&&await ask(`確定還原 ${r.n}？\n目前的資料會被取代（會先自動另存一份「還原前」備份）。`)){await api('restore',r.n);await loadAll();await msg('資料已還原')}}
+ if(a=='o')await api('opendir',null);if(a=='e'){await backup();await msg('備份檔已送出下載，請到「下載」資料夾確認檔案。')}if(a=='i')await restore()}
+async function quitApp(){if(!await ask('結束系統？\n會先備份資料再關閉。'))return;await api('quit',null);idb=null;open('<div class="box"><div><p>資料已備份，系統已結束。\n可以關閉這個視窗。</p></div></div>',{},'shade');window.close()}
+async function backupMenu(){if(SRV)return srvBackup();const b=D.cfg.get('bk')?.date,a=await dlg(`資料備份\n上次備份：${b?rd(b):'從未備份'}\n\n備份檔會存到「下載」資料夾，請再複製一份到隨身碟或雲端。`,[['立即備份','b'],['從備份還原','r'],['取消',0]],0);if(a=='b'){await backup();await msg('備份檔已送出下載，請到「下載」資料夾確認檔案。')}if(a=='r')await restore()}
 const hash=s=>{let a=5381;for(const c of 'car'+s)a=(a*33^c.codePointAt(0))>>>0;return a.toString(36)};
 async function setPw(){const old=D.cfg.get('pw')?.v;const r=await form('系統密碼設定（新密碼空白＝取消密碼）\n此密碼用來防止他人隨手開啟，並未加密資料。',[...(old?[{k:'o',l:'舊密碼',pw:1}]:[]),{k:'a',l:'新密碼',pw:1},{k:'b',l:'再輸入一次',pw:1}]);if(!r)return;if(old&&hash(r.o)!=old)throw Error('舊密碼不正確');if(r.a!=r.b)throw Error('兩次輸入的新密碼不同');await commit([r.a?['put','cfg',{k:'pw',v:hash(r.a)}]:['del','cfg','pw']]);await msg(r.a?'密碼已設定，下次開啟時需要輸入。':'密碼已取消')}
 const saveCfg=r=>commit([['put','cfg',{...CFG0,...D.cfg.get('main'),...r,k:'main'}]]);
@@ -470,7 +481,7 @@ async function rePlate(){const r=await form('更新牌照號碼（歷史維修�
  const ops=[['del','cust',c.plate],['put','cust',{...c,plate:r.b,note:[c.note,`原車牌 ${c.plate}`].filter(Boolean).join('；')}]];for(const t of ['repair','est'])for(const d of all(t))if(d.plate==c.plate)ops.push(['put',t,{...d,plate:r.b}]);for(const p of all('pay'))if(p.party=='P:'+c.plate)ops.push(['put','pay',{...p,party:'P:'+r.b}]);
  if(await ask(`${c.plate} → ${r.b}\n將更新 ${ops.length-2} 筆單據與帳款，確定嗎？`)){await commit(ops);await msg('牌照號碼已更新')}}
 function memoPad(){const L=open(`<div class="h">【 記 事 本 】</div><div class="txt" style="max-width:none"><textarea aria-label="記事本">${h(D.cfg.get('memo')?.v)}</textarea></div><div class="keys">${btn('F2','存檔')}${btn('F7','列印')}${btn('Escape','退出')}</div><div class="hint"></div>`);const t=$('textarea',L.el);let s=t.value;t.focus();L.keys={F2:async()=>{await commit([['put','cfg',{k:'memo',v:t.value}]]);s=t.value;hint(L,'已存檔')},F7:()=>preview(shopHead('記事')+`<div style="white-space:pre-wrap">${h(t.value)}</div>`),Escape:async()=>{if(t.value==s||await ask('記事尚未存檔，要放棄修改嗎？'))L.close()}}}
-function help(){const L=open(`<div class="h">【 操 作 說 明 】</div><div class="txt"><p>主選單：←→ 換選單，↑↓ 選項目，Enter 進入；也可直接按項目前的數字或字母，或用滑鼠點選。</p><p>輸入畫面：Enter 到下一欄，Shift+Enter 回上一欄，F1 查詢，F2 存檔，F7 列印，Esc 退出。▼ 可開啟選單。</p><p>日期：民國年，輸入 1151216 或 115/12/16 都可以。折數：100 為原價，90 為九折。</p><p>維修單：輸入車牌會自動帶出車主資料，新車牌存檔時自動建檔。零件欄可輸入代號或部分品名。只收工資時，代號空白、直接打品名與工資。</p><p>庫存：期初庫存＋進貨－退出－維修用料－不良品，由系統自動計算。盤點有差異時，用不良品或修改期初庫存調整。</p><p>帳款：單張收付款用「現金收／付款」，整月一起結用「月結收／付款」。月結款由最舊的單據開始沖帳，溢付自動留到下期。填了保險公司代號的維修單，帳款算在保險公司。</p><p>列印：按 F7 看預覽，再按一次 F7 送印表機。點陣印表機用中一刀報表紙時，請在「系統參數設定」把單據紙張改成 2，並在列印視窗選同尺寸紙張、縮放 100%。</p><p>備份：資料存在這台電腦的這個瀏覽器裡。清除瀏覽資料、換電腦或換瀏覽器，資料就不會在；請每天備份並複製到隨身碟。</p></div><div class="keys">${btn('Escape','退出')}</div>`);L.keys={Escape:()=>L.close()}}
+function help(){const L=open(`<div class="h">【 操 作 說 明 】</div><div class="txt"><p>主選單：←→ 換選單，↑↓ 選項目，Enter 進入；也可直接按項目前的數字或字母，或用滑鼠點選。</p><p>輸入畫面：Enter 到下一欄，Shift+Enter 回上一欄，F1 查詢，F2 存檔，F7 列印，Esc 退出。▼ 可開啟選單。</p><p>日期：民國年，輸入 1151216 或 115/12/16 都可以。折數：100 為原價，90 為九折。</p><p>維修單：輸入車牌會自動帶出車主資料，新車牌存檔時自動建檔。零件欄可輸入代號或部分品名。只收工資時，代號空白、直接打品名與工資。</p><p>庫存：期初庫存＋進貨－退出－維修用料－不良品，由系統自動計算。盤點有差異時，用不良品或修改期初庫存調整。</p><p>帳款：單張收付款用「現金收／付款」，整月一起結用「月結收／付款」。月結款由最舊的單據開始沖帳，溢付自動留到下期。填了保險公司代號的維修單，帳款算在保險公司。</p><p>列印：按 F7 看預覽，再按一次 F7 送印表機。點陣印表機用中一刀報表紙時，請在「系統參數設定」把單據紙張改成 2，並在列印視窗選同尺寸紙張、縮放 100%。</p><p>備份：${SRV?'資料存在電腦裡的 car.db，清除瀏覽器紀錄不影響。系統每天自動備份；請到「資料備份」把第二備份位置設為隨身碟，以防硬碟故障。':'資料存在這台電腦的這個瀏覽器裡。清除瀏覽資料、換電腦或換瀏覽器，資料就不會在；請每天備份並複製到隨身碟。'}</p></div><div class="keys">${btn('Escape','退出')}</div>`);L.keys={Escape:()=>L.close()}}
 /* ---------- 示範資料 ---------- */
 async function demo(){const o=[],P=(t,r)=>o.push(['put',t,r]),T=today(),d=n=>addDays(T,n);
  [['01','轎車A款','示範廠牌'],['02','休旅車B款','示範廠牌'],['03','貨車C款','示範廠牌']].forEach(x=>P('model',{code:x[0],name:x[1],maker:x[2]}));[['1','白色'],['2','黑色'],['3','銀色']].forEach(x=>P('feature',{code:x[0],name:x[1]}));[['A1','臺北市中山區'],['B1','新北市板橋區']].forEach(x=>P('addr',{code:x[0],name:x[1]}));
@@ -494,11 +505,12 @@ const MENU=[['每日進出',[['車輛維修資料',dc('repair')],['估價單',dc
 ['統計報表',[['零件維修排行榜',go('rank')],['零件維修年度分析',go('yItem')],['維修員業績日報表',go('techD')],['維修業績年度分析',go('yTech')],['維修業績毛利分析',go('gross')],['維修員業績明細',go('techL')]]],
 ['基本報表',[['預測應保養客戶',go('maint')],['失蹤客戶',go('lost')],['生日名條',go('birth')],['保險到期',go('insDue')],['檢驗到期',go('insp')],['已訂未進',go('ord')],['預進未進',go('late')],['商品盤點表',go('count')],['庫存資產表',go('asset')]]],
 ['編輯',[['店家抬頭與備註',setShop],['記事本',memoPad],['操作說明',help]]]];
+if(SRV)MENU[7][1].push(['結束系統',quitApp]);
 const HK=i=>'123456789ABCDEFG'[i];
 function mainMenu(){let m=0,i=0;const L=open(`<div class="title"><b>★☆ 汽車修護廠管理系統 ☆★</b><div>ver 2.0 版</div></div><nav id="bar">${MENU.map((x,n)=>`<button type="button" data-m="${n}">${x[0]}</button>`).join('')}</nav><div id="dropwrap"><div id="drop"><div></div></div></div><div class="foot"><span id="st1"></span><span id="st2"></span></div>`);const g=L.el,bar=$('#bar',g);
  const draw=()=>{$$('button',bar).forEach((b,n)=>b.classList.toggle('on',n==m));$('#drop>div',g).innerHTML=MENU[m][1].map((x,n)=>`<button type="button" data-n="${n}" class="${n==i?'on':''}">${HK(n)}&gt;${h(x[0])}</button>`).join('');const b=$$('button',bar)[m];b.scrollIntoView({block:'nearest',inline:'nearest'});const dr=$('#drop',g);dr.style.left=Math.max(0,Math.min(b.offsetLeft-bar.scrollLeft-20,g.clientWidth-dr.offsetWidth-4))+'px';stat()};
- const stat=()=>{const n=new Date(),b=D.cfg.get('bk')?.date,old=D.repair.size&&(!b||dayDiff(b,today())>=N(cfg('bkDays')));$('#st1').textContent=`【${rd(today())} ${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}】${cfg('shop')}`;$('#st2').textContent=!idb?'【預覽模式：此處無法存檔，請下載到電腦後開啟】':old?`【${b?dayDiff(b,today())+' 天未備份':'尚未備份'}：請到 資料處理→資料備份】`:'【資料已存在本機】'};
- const run=async n=>{i=n;draw();L.busy=true;try{await MENU[m][1][n][1]()}catch(e){console.error(e);await msg(e.message)}finally{L.busy=false;if(layers.at(-1)===L)draw()}};
+ const stat=()=>{const n=new Date(),b=D.cfg.get('bk')?.date,old=!SRV&&D.repair.size&&(!b||dayDiff(b,today())>=N(cfg('bkDays')));$('#st1').textContent=`【${rd(today())} ${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}】${cfg('shop')}`;$('#st2').textContent=!idb?'【預覽模式：此處無法存檔，請下載到電腦後開啟】':old?`【${b?dayDiff(b,today())+' 天未備份':'尚未備份'}：請到 資料處理→資料備份】`:SRV?'【資料庫 car.db 已連線】':'【資料已存在本機】'};
+ const run=async n=>{i=n;draw();L.busy=true;try{await MENU[m][1][n][1]()}catch(e){console.error(e);await msg(e.message);reloadIf(e)}finally{L.busy=false;if(layers.at(-1)===L)draw()}};
  const mv=n=>{const k=MENU[m][1].length;i=(i+n+k)%k;draw()},sw=n=>{m=(m+n+MENU.length)%MENU.length;i=0;draw()};
  L.raw=e=>{if(L.busy||e.ctrlKey||e.altKey||e.metaKey)return;const f={ArrowLeft:()=>sw(-1),ArrowRight:()=>sw(1),ArrowUp:()=>mv(-1),ArrowDown:()=>mv(1),Enter:()=>run(i)}[e.key];if(f){e.preventDefault();f();return true}const n='123456789ABCDEFG'.indexOf(half(e.key).toUpperCase());if(half(e.key).length==1&&n>=0&&n<MENU[m][1].length){e.preventDefault();run(n);return true}};
  g.addEventListener('click',e=>{const a=e.target.closest('[data-m]'),b=e.target.closest('[data-n]');if(a){m=+a.dataset.m;i=0;draw()}else if(b)run(+b.dataset.n)});addEventListener('resize',draw);setInterval(stat,3e4);draw()}

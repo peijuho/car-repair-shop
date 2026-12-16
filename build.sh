@@ -10,4 +10,5 @@ mkdir -p dist
   cat src/core.js src/app.js src/reports.js
   printf '%s\n' '</script></body></html>'
 } > dist/汽車修護廠管理系統.html
+cp dist/汽車修護廠管理系統.html server/web/index.html
 echo "完成：dist/汽車修護廠管理系統.html"

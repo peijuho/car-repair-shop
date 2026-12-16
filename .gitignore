@@ -2,3 +2,6 @@
 修車廠備份_*.json
 *.csv
 __pycache__/
+*.db
+*.exe
+*.syso

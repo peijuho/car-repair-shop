@@ -30,14 +30,18 @@ function cn(n){n=R(n);if(!n)return'零元整';const d='零壹貳參肆伍陸柒�
 const TB={cust:'plate',vendor:'code',item:'code',insurer:'code',emp:'code',bad:'no',cat:'code',pname:'code',model:'code',feature:'code',addr:'code',repair:'no',est:'no',purch:'no',ret:'no',order:'no',pay:'no',cfg:'k'};
 const D={};for(const t in TB)D[t]=new Map();
 let idb=null,V=0,_c={};
+/* 資料庫版：由本機程式（server/）提供，資料存成獨立的 car.db */
+const SRV=location.protocol=='http:'&&location.port=='18765';let rev=0;
+async function api(p,body){let r;try{r=await fetch('/api/'+p,{method:body===undefined?'GET':'POST',headers:{'X-Car':'1'},body:body===undefined?undefined:JSON.stringify(body)})}catch{throw Error('資料庫程式沒有回應，這次沒有存檔。\n\n請不要關閉這個畫面：先點桌面的「汽車修護廠管理系統」圖示重新啟動，再回來這裡存檔一次。')}
+ const j=await r.json().catch(()=>({error:'資料庫程式回應不正確'}));if(r.status==409)throw Object.assign(Error('資料已在另一個視窗更改過，這次沒有存檔。\n按確定後會重新載入最新資料，請再輸入一次。'),{reload:1});if(!r.ok)throw Error('存取失敗，資料沒有寫入：'+j.error);return j}
 const memo=(k,f)=>{if(_c.v!==V)_c={v:V};return _c[k]??=f()};
-function openDB(){return new Promise(ok=>{let done=r=>{done=()=>{};ok(r)};try{const q=indexedDB.open('car_repair_shop',1);
+function openDB(){if(SRV)return Promise.resolve({srv:1});return new Promise(ok=>{let done=r=>{done=()=>{};ok(r)};try{const q=indexedDB.open('car_repair_shop',1);
  q.onupgradeneeded=()=>{for(const t in TB)q.result.createObjectStore(t,{keyPath:TB[t]})};
  q.onsuccess=()=>done(q.result);q.onerror=()=>done(null);setTimeout(()=>done(null),6000)}catch{done(null)}})}
-async function loadAll(){if(!idb)return;const tx=idb.transaction(Object.keys(TB));
+async function loadAll(){if(!idb)return;if(SRV){const j=await api('all');for(const t in TB)D[t]=new Map((j.data[t]||[]).map(r=>[r[TB[t]],r]));rev=j.rev;V++;return}const tx=idb.transaction(Object.keys(TB));
  await Promise.all(Object.keys(TB).map(t=>new Promise((ok,no)=>{const q=tx.objectStore(t).getAll();q.onsuccess=()=>{D[t]=new Map(q.result.map(r=>[r[TB[t]],r]));ok()};q.onerror=()=>no(q.error)})));V++}
 /* ops: ['put',表,資料] ['del',表,鍵] ['clear',表]；同一交易，全部成功或全部不存 */
-async function commit(ops){if(idb)await new Promise((ok,no)=>{const tx=idb.transaction([...new Set(ops.map(o=>o[1]))],'readwrite',{durability:'strict'});
+async function commit(ops){if(SRV)rev=(await api('commit',{rev,ops:ops.map(([op,t,r])=>op=='put'?{op,t,k:r[TB[t]],v:r}:{op,t,k:r})})).rev;else if(idb)await new Promise((ok,no)=>{const tx=idb.transaction([...new Set(ops.map(o=>o[1]))],'readwrite',{durability:'strict'});
   for(const[a,t,r]of ops){const s=tx.objectStore(t);a=='put'?s.put(r):a=='del'?s.delete(r):s.clear()}
   tx.oncomplete=ok;tx.onerror=tx.onabort=()=>no(new Error('存檔失敗，資料沒有寫入：'+(tx.error?.message||'')))});
  for(const[a,t,r]of ops)a=='put'?D[t].set(r[TB[t]],structuredClone(r)):a=='del'?D[t].delete(r):D[t].clear();V++}
@@ -76,7 +80,8 @@ const layers=[];
 function open(html,keys={},cls=''){const el=document.createElement('div');el.className='layer '+cls;el.innerHTML=html;document.body.append(el);
  const L={el,keys,back:document.activeElement};layers.push(L);L.close=()=>{const i=layers.indexOf(L);if(i<0)return;layers.splice(i,1);el.remove();if(L.back?.isConnected)L.back.focus({preventScroll:true})};
  el.addEventListener('click',e=>{const b=e.target.closest('[data-key]');if(b)fire(L,b.dataset.key)});return L}
-async function fire(L,k){const f=L.keys[k];if(!f||L.busy)return;L.busy=true;try{await f()}catch(e){console.error(e);await msg(e.message)}finally{L.busy=false}}
+async function fire(L,k){const f=L.keys[k];if(!f||L.busy)return;L.busy=true;try{await f()}catch(e){console.error(e);await msg(e.message);reloadIf(e)}finally{L.busy=false}}
+const reloadIf=e=>{if(e.reload){idb=null;location.reload()}};
 document.addEventListener('keydown',e=>{if(e.isComposing||e.keyCode==229)return;
  if($('#print').classList.contains('on')){if(e.key=='Escape'){e.preventDefault();closePrint()}else if(e.key=='F7'||e.key=='Enter'){e.preventDefault();doPrint()}return}
  const L=layers.at(-1);if(!L)return;const k=(e.ctrlKey||e.altKey?'Ctrl+':'')+e.key,a=document.activeElement;
