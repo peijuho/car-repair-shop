@@ -37,7 +37,7 @@ CGO_ENABLED=1 GOOS=windows GOARCH=amd64 CC=x86_64-w64-mingw32-gcc \
 
 - `python test/all_features.py http://127.0.0.1:18765/`：逐項操作所有選單並核對數字。程式須已啟動，而且是空白資料庫，**不可對正式資料執行**。
 - `python test/server_e2e.py <啟動指令> <結束指令> <資料夾>`：存檔、斷線、備份還原、匯入備份檔。
-- `python test/e2e.py`、`python test/f1.py`、`python test/double_lookup.py`：只測畫面。
+- `python test/e2e.py`、`python test/f1.py`、`python test/double_lookup.py`、`python test/upgrade.py`：只測畫面與舊資料升級。
 
 ## 注意
 

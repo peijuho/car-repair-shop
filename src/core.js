@@ -5,6 +5,7 @@ const h=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt
 const half=s=>String(s??'').replace(/[！-～]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).replace(/　/g,' ');
 const code=s=>half(s).trim().toUpperCase();
 const N=v=>Number(v)||0, R=v=>Math.sign(v)*Math.round(Math.abs(v)+1e-9);
+const f1=v=>v===''||v==null?'':N(v).toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:3});
 const nf=v=>N(v).toLocaleString('en-US',{maximumFractionDigits:2});
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today=()=>iso(new Date());
@@ -55,11 +56,12 @@ const findPlate=s=>{const k=code(s);return D.cust.get(k)||memo('pl',()=>new Map(
 const hasLabor=t=>t=='repair'||t=='est';
 const lineSub=(t,l)=>hasLabor(t)?R(N(l.qty)*N(l.price)*(l.disc===''||l.disc==null?100:N(l.disc))/100+N(l.labor)):R(N(l.qty)*N(l.price));
 function totals(t,lines,tax,rate=cfg('rate')){const s=sum(lines,l=>lineSub(t,l)),r=N(rate)/100;
- if(tax==1){const x=s-R(s/(1+r));return{sum:s-x,tax:x,grand:s}}if(tax==2){const x=R(s*r);return{sum:s,tax:x,grand:s+x}}return{sum:s,tax:0,grand:s}}
+ if(tax==1)return{sum:s,tax:0,grand:s};if(tax==2){const x=R(s*r);return{sum:s,tax:x,grand:s+x}}return{sum:s,tax:0,grand:s}}
 const stock=()=>memo('stock',()=>{const m=new Map();for(const i of D.item.values())m.set(i.code,N(i.open));const a=(c,q)=>{if(c&&m.has(c))m.set(c,Math.round((m.get(c)+q)*1000)/1000)};
  for(const[t,s]of[['purch',1],['ret',-1],['repair',-1]])for(const d of D[t].values())for(const l of d.lines)a(l.code,s*N(l.qty));for(const b of D.bad.values())a(b.item,-N(b.qty));return m});
 const payAmt=p=>N(p.disc)+N(p.deduct)+N(p.chq)+N(p.cash);
-const arKey=d=>d.ins?'I:'+d.ins:'P:'+d.plate;
+const arKey=d=>d.ins?(D.insurer.has(d.ins)||!D.vendor.has(d.ins)?'I:':'V:')+d.ins:'P:'+d.plate;
+const comp=c=>D.insurer.get(c)||D.vendor.get(c);
 /* 往來帳：指定單據的收付款先沖該單，月結款再由舊到新沖帳 */
 const ledger=dir=>memo('led'+dir,()=>{const L=new Map(),doc=new Map(),g=k=>{if(!L.has(k))L.set(k,{docs:[],pays:[],pool:0});return L.get(k)};
  const add=(k,no,date,amt,d,t)=>{const x={no,date,amt,direct:0,paid:0,d,t};g(k).docs.push(x);doc.set(no,x)};
@@ -75,6 +77,13 @@ function period(dir,key,month,from,to){const q=ledger(dir).L.get(key)||{docs:[],
  const prior=sum(b,x=>x.amt-x.direct)-sum(oth,payAmt),inn=sum(c.filter(x=>x.amt>0),x=>x.amt),out=-sum(c.filter(x=>x.amt<0),x=>x.amt),done=sum(c,x=>x.direct)+sum(same,payAmt);
  return{owe:Math.max(0,prior),over:Math.max(0,-prior),inn,out,done,cur:inn-out-done,due:prior+inn-out-done}}
 const partyName=k=>{const c=k.slice(2);return k[0]=='P'?D.cust.get(c)?.name||'':k[0]=='I'?D.insurer.get(c)?.name||'':D.vendor.get(c)?.name||''};
+/* 2.2 版：客戶車輛欄位改名，稅內含改為稅金 0。只執行一次 */
+async function upgrade(){if(D.cfg.get('schema')?.v>=2)return;const ops=[];
+ for(const c of D.cust.values()){const x={...c};let ch=false;const mv=(a,b)=>{if(x[a]&&!x[b]){x[b]=x[a];ch=true}if(a in x){delete x[a];ch=true}};
+  mv('mob','ctel');mv('feat','color');if(x.vin){x.note=[x.note,'車身號碼 '+x.vin].filter(Boolean).join('；');delete x.vin;ch=true}
+  if(/^\d{4}-\d\d$/.test(x.year||'')){x.year=x.year.slice(0,4);ch=true}for(const k of ['next','cycle'])if(k in x){delete x[k];ch=true}if(ch)ops.push(['put','cust',x])}
+ for(const t of ['repair','est','purch','ret','order'])for(const d of D[t].values())if(d.taxType==1&&d.tax){ops.push(['put',t,{...d,...totals(t,d.lines,1,d.rate)}])}
+ ops.push(['put','cfg',{k:'schema',v:2}]);await commit(ops)}
 /* ---------- 視窗與鍵盤 ---------- */
 const layers=[];
 function open(html,keys={},cls=''){const el=document.createElement('div');el.className='layer '+cls;el.innerHTML=html;document.body.append(el);
@@ -114,12 +123,12 @@ function pick(title,cols,rows,q=''){return new Promise(ok=>{let list=[],i=0;cons
 const hint=(L,t,err)=>{const e=$('.hint',L.el);if(e){e.textContent=t;e.classList.toggle('err',!!err)}};
 /* ---------- 欄位 ---------- */
 /* 欄位: {k,l標題,t:text|num|date|month|code,look:表,by:取值欄,n後註,ro,pair} */
-function fHTML(f){if(!f)return'<div></div>';if(f.out)return`<div class="f"><span>${f.l}:</span><output data-o="${f.k}"></output></div>`;
- return`<div class="f ${f.s2?'s2':''}"><span>${f.l}:</span><input data-k="${f.k}" aria-label="${f.l}" class="${f.key?'key ':''}${f.t=='num'?'num ':''}${f.t=='code'?'up':''}" ${f.t=='num'?'inputmode="decimal"':''} ${f.pw?'type="password"':''} ${f.w?`style="flex:0 1 ${f.w}em"`:''} ${f.ro?'readonly':''} autocomplete="off" spellcheck="false">${f.look?`<button type="button" tabindex="-1" data-look="${f.k}" aria-label="查詢${f.l}">▼</button>`:''}${f.pair?`<input data-k="${f.pair}" aria-label="${f.pl}" placeholder="${f.pl}" autocomplete="off">`:''}${f.nm?`<em data-nm="${f.k}"></em>`:''}${f.n?`<small>${f.n}</small>`:''}</div>`}
+function fHTML(f){if(!f)return'<div></div>';if(f.sep)return'<hr class="sep">';if(f.out)return`<div class="f"><span>${f.l}:</span><output data-o="${f.k}"></output></div>`;
+ return`<div class="f ${f.s2?'s2':''}${f.s3?' s3':''}"><span>${f.l}:</span><input data-k="${f.k}" aria-label="${f.l}" class="${f.key?'key ':''}${f.t=='num'?'num ':''}${f.t=='code'?'up':''}" ${f.t=='num'?'inputmode="decimal"':''} ${f.pw?'type="password"':''} ${f.w?`style="flex:0 1 ${f.w}em"`:''} ${f.ro?'readonly':''} autocomplete="off" spellcheck="false">${f.look?`<button type="button" tabindex="-1" data-look="${f.k}" aria-label="查詢${f.l}">▼</button>`:''}${f.pair?`<input data-k="${f.pair}" aria-label="${f.pl}" placeholder="${f.pl}" autocomplete="off">`:''}${f.nm?`<em data-nm="${f.k}"></em>`:''}${f.n?`<small>${f.n}</small>`:''}</div>`}
 const show=(f,v)=>f.t=='date'?rd(v):f.t=='month'?rm(v):v??'';
 const flat=fs=>fs.filter(f=>f&&!f.out).flatMap(f=>f.pair?[f,{k:f.pair,l:f.pl}]:[f]);
 function setF(root,fs,r){for(const f of flat(fs)){const e=$(`[data-k="${f.k}"]`,root);if(e){e.value=show(f,r[f.k]);e.classList.remove('bad');e._dirty=false}}names(root,fs)}
-function names(root,fs){for(const f of fs)if(f?.nm){const e=$(`[data-k="${f.k}"]`,root),r=D[f.look].get(code(e.value));$(`[data-nm="${f.k}"]`,root).textContent=r?r.name:''}}
+function names(root,fs){for(const f of fs)if(f?.nm){const e=$(`[data-k="${f.k}"]`,root),r=f.look=='comp'?comp(code(e.value)):D[f.look].get(code(e.value));$(`[data-nm="${f.k}"]`,root).textContent=r?r.name:''}}
 function getF(root,fs){const r={};for(const f of flat(fs)){const e=$(`[data-k="${f.k}"]`,root);if(!e)continue;let v=e.value.trim();
   if(f.t=='num'){const x=half(v).replace(/,/g,'');if(x!==''&&!isFinite(x)){bad(e);throw Error(`「${f.l}」請輸入數字`)}v=x===''?'':+x;if(f.min!=null&&v!==''&&v<f.min){bad(e);throw Error(`「${f.l}」不可小於 ${f.min}`)}}
   else if(f.t=='date'){v=pDate(v);if(v===null){bad(e);throw Error(`「${f.l}」日期不正確，請輸入如 1151216 或 115/12/16`)}}
@@ -130,7 +139,8 @@ const bad=e=>{e.classList.add('bad');e.focus()};
 const LC={cust:[['車牌',r=>r.plate],['車主',r=>r.name],['電話',r=>r.tel],['車種',r=>r.model]],vendor:[['代號',r=>r.code],['廠商名稱',r=>r.name],['電話',r=>r.tel]],insurer:[['代號',r=>r.code],['保險公司',r=>r.name],['電話',r=>r.tel]],
  item:[['代號',r=>r.code],['品名',r=>r.name],['適用車種',r=>r.model],['售價',r=>r.price,1],['庫存',r=>stock().get(r.code),1]],emp:[['代號',r=>r.code],['姓名',r=>r.name]]};
 const lookCols=t=>LC[t]||[['代號',r=>r.code],['名稱',r=>r.name]];
-const LT={cust:'客戶車輛',vendor:'廠商',insurer:'保險公司',item:'庫存商品',emp:'員工',model:'車種',feature:'特徵',addr:'地址片語',cat:'保養類別',pname:'品名'};
-async function look(root,fs,k){const f=fs.find(x=>x?.k==k);if(!f?.look)return false;const e=$(`[data-k="${k}"]`,root);const r=await pick(`查詢：${LT[f.look]}`,lookCols(f.look),all(f.look));
- if(r){const v=r[f.by||TB[f.look]];e.value=f.add?e.value+v:v;e._dirty=false;e.dispatchEvent(new Event('change',{bubbles:true}));e.focus()}return true}
+LC.comp=[['代號',r=>r.code],['名稱',r=>r.name],['類別',r=>r.kind]];
+const LT={comp:'公司或保險公司',cust:'客戶車輛',vendor:'客戶廠商',insurer:'保險公司',item:'庫存商品',emp:'員工',model:'車種',feature:'特徵',addr:'地址片語',cat:'保養類別',pname:'品名'};
+async function look(root,fs,k){const f=fs.find(x=>x?.k==k);if(!f?.look)return false;const e=$(`[data-k="${k}"]`,root);const r=await pick(`查詢：${LT[f.look]}`,lookCols(f.look),f.look=='comp'?[...all('insurer').map(x=>({...x,kind:'保險公司'})),...all('vendor').map(x=>({...x,kind:'客戶廠商'}))]:all(f.look));
+ if(r){const v=r[f.by||TB[f.look]||'code'];e.value=f.add?e.value+v:v;e._dirty=false;e.dispatchEvent(new Event('change',{bubbles:true}));e.focus()}return true}
 const focusK=()=>document.activeElement?.dataset?.k;
