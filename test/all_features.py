@@ -42,7 +42,7 @@ with sync_playwright() as p:
     g.click('.btns button:has-text("直接開始使用")');w(300);F(shop='測試廠',tel='02-1');K.press('F2');w(300);ok('編輯1 店家抬頭與備註','測試廠' in g.inner_text('#st1'))
     # 基本建檔
     MD=[('5','emp',dict(code='E1',name='師傅')),('4','insurer',dict(code='I1',name='保險')),('2','vendor',dict(code='V1',name='汽材行')),('7','cat',dict(code='C1',name='保養')),('8','pname',dict(code='P1',name='四輪定位')),('9','model',dict(code='M1',name='轎車')),('a','feature',dict(code='F1',name='白色')),('b','addr',dict(code='A1',name='臺北市')),
-        ('1','cust',dict(plate='AAA-1111',name='王',tel='0900',birth='064'+f'{T:%m}15',insDue=roc(day(5)),insp=roc(day(6)))),('3','item',dict(code='OIL',name='機油',cost=100,price=200,labor=50,cat='C1',safe=20,open=5,vendor='V1'))]
+        ('1','cust',dict(plate='AAA-1111',name='王',tel='0900',birth='064'+f'{T:%m}15',insDue=roc(day(5)))),('3','item',dict(code='OIL',name='機油',cost=100,price=200,labor=50,cat='C1',safe=20,open=5,vendor='V1'))]
     names=dict(emp='員工資料',insurer='保險公司資料',vendor='廠商資料',cat='保養類別',pname='品名建檔',model='車種建檔',feature='特徵建檔',addr='地址片語',cust='客戶車輛資料',item='庫存商品')
     for k,t,f in MD:
         key='plate' if t=='cust' else 'code';menu(1,k);F(**f);K.press('F2');w(200);a=ev(f"D.{t}.has('{f[key]}')")
@@ -57,7 +57,7 @@ with sync_playwright() as p:
     menu(0,'5');F(vendor='V1',due=roc(day(-1)));L(0,code='OIL',qty=15,price=100);K.press('F2');w(300);O=ev("all('order')[0].no");K.press('F7');w(100);printed('訂貨單','1,500');home();ok('每日進出 訂貨',ev("all('order')[0].grand")==1500)
     menu(0,'3');F(orderNo=O);w(150);L(0,qty=10);K.press('F2');w(300);PU=ev("all('purch')[0].no");ok('每日進出 進貨（由訂單帶入）',ev("all('purch')[0].grand")==1000,hint());K.press('F7');w(100);printed('進貨單','1,000');home()
     menu(0,'4');F(vendor='V1');L(0,code='OIL',qty=2,price=100);K.press('F2');w(300);K.press('F7');w(100);printed('退出單','200');home();ok('每日進出 退出',ev("all('ret')[0].grand")==200)
-    menu(0,'2');F(plate='aaa1111',tech='E1');w(80);L(0,code='OIL',qty=3);K.press('F2');w(300);K.press('F7');w(100);printed('估價單','650','陸佰伍拾元整');ok('每日進出 估價單',ev("all('est')[0].grand")==650,ev("JSON.stringify(all('est'))"));K.press('F9');w(300);F(km=10000);K.press('F2');w(300);ok('估價單轉維修單',ev("all('repair')[0]?.grand")==650);K.press('F7');w(100);printed('維修單','650','AAA-1111');home()
+    menu(0,'2');F(plate='aaa1111',tech='E1');w(80);L(0,code='OIL',qty=3);K.press('F2');w(300);K.press('F7');w(100);printed('估價單','650','陸佰伍拾元整');ok('每日進出 估價單',ev("all('est')[0].grand")==650,ev("JSON.stringify(all('est'))"));K.press('F9');w(300);F(km=10000,insp=roc(day(6)));K.press('F2');w(300);ok('估價單轉維修單',ev("all('repair')[0]?.grand")==650);K.press('F7');w(100);printed('維修單','650','AAA-1111');home()
     R1=ev("all('repair')[0].no")
     menu(0,'1');F(plate='BBB-2222',name='李',tech='E1',ins='I1',claim='K9');g.locator('[data-i="0"][data-c="name"]').click();K.press('F1');w(150);g.click('.pick td:has-text("四輪定位")');w(100);L(0,labor=1000);F(taxType=2);K.press('F2');w(300);ok('每日進出 維修單（保險、稅外加、新車自動建檔）',ev("all('repair')[1]?.grand")==1050 and ev("D.cust.has('BBB-2222')"),hint());R2=ev("all('repair')[1].no");K.press('PageUp');w(150);ok('維修單翻頁',g.input_value('[data-k=no]')==R1);home()
     menu(0,'1');F(plate='CCC-3333',name='暫');g.locator('[data-i="0"][data-c="name"]').fill('檢查');K.press('Enter');K.press('F2');w(250);n=ev("all('repair').length");K.press('F5');w(120);K.press('y');w(250);ok('刪除維修單',n==3 and ev("all('repair').length")==2);home()
@@ -83,12 +83,12 @@ with sync_playwright() as p:
     rep(4,'3','日別3 建議訂購(依日期)',[]);rep(4,'4','日別4 建議訂購(依商品)',[['OIL','20','9','5','6','600']]);rep(4,'5','日別5 商品月別出貨表',[['OIL','3']]);rep(4,'6','日別6 商品進出貨明細表',[['進貨','10'],['退出','2'],['維修','3'],['不良品','1']],['10','6'])
     rep(4,'7','日別7 零件別廠商報價',[['OIL','汽材行','100','10']]);rep(4,'8','日別8 廠商別零件報價',[['V1','OIL','100']])
     # 統計報表
-    rep(5,'1','統計1 零件維修排行榜',[['1','OIL','3','650'],['四輪定位','1,000']]);rep(5,'2','統計2 零件維修年度分析',[['OIL','650']],['1,650']);rep(5,'3','統計3 維修員業績日報表',[['師傅','2','600','1,050','1,650']]);rep(5,'4','統計4 維修業績年度分析',[['E1','1,700']]);rep(5,'5','統計5 維修業績毛利分析',[[R1,'619','300','319'],[R2,'1,000','0','100']]);rep(5,'6','統計6 維修員業績明細',[['師傅','機油','650']])
+    rep(5,'1','統計1 零件維修排行榜',[['1','OIL','3','650'],['四輪定位','1,000']]);rep(5,'2','統計2 零件維修年度分析',[['OIL','650']],['1,650']);rep(5,'3','統計3 維修員業績日報表',[['師傅','2','600','1,050','1,650']]);rep(5,'4','統計4 維修業績年度分析',[['E1','1,700']]);rep(5,'5','統計5 維修業績毛利分析',[[R1,'650','300','350'],[R2,'1,000','0','100']]);rep(5,'6','統計6 維修員業績明細',[['師傅','機油','650']])
     # 基本報表
-    ev(f"commit([['put','repair',{{...all('repair')[0],no:'old-1',plate:'OLD-1',date:'{day(-400)}',ins:''}}],['put','cust',{{plate:'OLD-1',name:'久未到',next:'{day(3)}',addr:'某路'}}]])");w(200)
-    rep(6,'1','基本1 預測應保養客戶',[['OLD-1','久未到']]);rep(6,'2','基本2 失蹤客戶',[['400','OLD-1']]);rep(6,'3','基本3 生日名條',[['AAA-1111']]);rep(6,'4','基本4 保險到期',[['AAA-1111']]);rep(6,'5','基本5 檢驗到期',[['AAA-1111']]);rep(6,'6','基本6 已訂未進',[[O,'15','10','5']]);rep(6,'7','基本7 預進未進',[[O,'5']])
+    ev(f"commit([['put','repair',{{...all('repair')[0],no:'old-1',plate:'OLD-1',date:'{day(-400)}',ins:''}}],['put','cust',{{plate:'OLD-1',name:'久未到',addr:'某路'}}],['put','repair',{{...all('repair')[0],no:'old-2',plate:'OLD-2',date:'{day(-177)}',ins:''}}],['put','cust',{{plate:'OLD-2',name:'該保養'}}]])");w(200)
+    rep(6,'1','基本1 預測應保養客戶',[['OLD-2','該保養']]);rep(6,'2','基本2 失蹤客戶',[['400','OLD-1']]);rep(6,'3','基本3 生日名條',[['AAA-1111']]);rep(6,'4','基本4 保險到期',[['AAA-1111']]);rep(6,'5','基本5 檢驗到期',[['AAA-1111']]);rep(6,'6','基本6 已訂未進',[[O,'15','10','5']]);rep(6,'7','基本7 預進未進',[[O,'5']])
     menu(6,'3');K.press('F2');w(150);K.press('F9');w(100);printed('生日郵寄名條','王','AAA-1111');home()
-    ev("commit([['del','repair','old-1'],['del','cust','OLD-1']])");w(150);rep(6,'8','基本8 商品盤點表',[['OIL','9']]);rep(6,'9','基本9 庫存資產表',[['OIL','9','100','900','1,800']])
+    ev("commit([['del','repair','old-1'],['del','cust','OLD-1'],['del','repair','old-2'],['del','cust','OLD-2']])");w(150);rep(6,'8','基本8 商品盤點表',[['OIL','9']]);rep(6,'9','基本9 庫存資產表',[['OIL','9','100','900','1,800']])
     # 資料處理
     rep(2,'6','資料6 客戶購買價',[['OIL','3','200','650']],id='AAA-1111')
     menu(2,'5');F(a='AAA-1111',b='NEW-9');K.press('F2');w(150);K.press('y');w(250);K.press('Enter');w(100);ok('資料5 更新牌照號碼（帳款跟著走）',ev(f"D.repair.get('{R1}').plate")=='NEW-9' and ev(f"paidOf('AR','{R1}')")==600);home()
