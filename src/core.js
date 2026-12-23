@@ -46,7 +46,7 @@ async function commit(ops){if(SRV)rev=(await api('commit',{rev,ops:ops.map(([op,
   for(const[a,t,r]of ops){const s=tx.objectStore(t);a=='put'?s.put(r):a=='del'?s.delete(r):s.clear()}
   tx.oncomplete=ok;tx.onerror=tx.onabort=()=>no(new Error('存檔失敗，資料沒有寫入：'+(tx.error?.message||'')))});
  for(const[a,t,r]of ops)a=='put'?D[t].set(r[TB[t]],structuredClone(r)):a=='del'?D[t].delete(r):D[t].clear();V++}
-const CFG0={shop:'（請設定店名）',tel:'',addr:'',taxid:'',rate:5,tax:1,ptax:1,cycle:180,paper:3,showTax:1,bkDays:1,note:'※ 更換之舊零件請當場點收，逾期恕不保管。',estNote:'※ 本估價單有效期限 15 天，拆檢後如有增加項目將另行通知。'};
+const CFG0={shop:'（請設定店名）',tel:'',addr:'',taxid:'',rate:5,tax:1,ptax:1,cycle:180,paper:3,showTax:1,bkDays:1,note:'',estNote:'※ 本估價單有效期限 15 天，拆檢後如有增加項目將另行通知。'};
 const cfg=k=>D.cfg.get('main')?.[k]??CFG0[k];
 const all=t=>memo('all'+t,()=>[...D[t].values()].sort(by(r=>r[TB[t]])));
 function nextNo(t,pre,date){const p=pre+rd(date).replace(/\//g,'').slice(-6)+'-';let m=0;for(const k of D[t].keys())if(k.startsWith(p))m=Math.max(m,+k.slice(p.length)||0);return p+String(m+1).padStart(3,'0')}
@@ -78,12 +78,12 @@ function period(dir,key,month,from,to){const q=ledger(dir).L.get(key)||{docs:[],
  return{owe:Math.max(0,prior),over:Math.max(0,-prior),inn,out,done,cur:inn-out-done,due:prior+inn-out-done}}
 const partyName=k=>{const c=k.slice(2);return k[0]=='P'?D.cust.get(c)?.name||'':k[0]=='I'?D.insurer.get(c)?.name||'':D.vendor.get(c)?.name||''};
 /* 2.2 版：客戶車輛欄位改名，稅內含改為稅金 0。只執行一次 */
-async function upgrade(){if(D.cfg.get('schema')?.v>=2)return;const ops=[];
+async function upgrade(){const sv=D.cfg.get('schema')?.v||0,m=D.cfg.get('main');if(sv>=2&&sv<3){const o=[['put','cfg',{k:'schema',v:3}]];if(m?.note=='※ 更換之舊零件請當場點收，逾期恕不保管。')o.push(['put','cfg',{...m,note:''}]);await commit(o)}if(sv>=2)return;const ops=[];
  for(const c of D.cust.values()){const x={...c};let ch=false;const mv=(a,b)=>{if(x[a]&&!x[b]){x[b]=x[a];ch=true}if(a in x){delete x[a];ch=true}};
   mv('mob','ctel');mv('feat','color');if(x.vin){x.note=[x.note,'車身號碼 '+x.vin].filter(Boolean).join('；');delete x.vin;ch=true}
   if(/^\d{4}-\d\d$/.test(x.year||'')){x.year=x.year.slice(0,4);ch=true}for(const k of ['next','cycle'])if(k in x){delete x[k];ch=true}if(ch)ops.push(['put','cust',x])}
  for(const t of ['repair','est','purch','ret','order'])for(const d of D[t].values())if(d.taxType==1&&d.tax){ops.push(['put',t,{...d,...totals(t,d.lines,1,d.rate)}])}
- ops.push(['put','cfg',{k:'schema',v:2}]);await commit(ops)}
+ ops.push(['put','cfg',{k:'schema',v:3}]);if(m?.note=='※ 更換之舊零件請當場點收，逾期恕不保管。')ops.push(['put','cfg',{...m,note:''}]);await commit(ops)}
 /* ---------- 視窗與鍵盤 ---------- */
 const layers=[];
 function open(html,keys={},cls=''){const el=document.createElement('div');el.className='layer '+cls;el.innerHTML=html;document.body.append(el);
