@@ -86,6 +86,13 @@ textarea{width:100%;min-height:50vh;background:#0a0c14;color:#fff;border:2px sol
 #print .tool{position:sticky;top:0;left:0;background:#000;color:#fff;padding:.5rem;display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
 #print .tool button{background:var(--cyan);border:0;padding:.45rem 1.1rem;color:#000}
 .paper{background:#fff;color:#000;margin:1rem auto;padding:10mm;width:210mm;font:11pt/1.4 "Microsoft JhengHei","微軟正黑體","PingFang TC","Noto Sans CJK TC",sans-serif}
+.paper.zh2{width:140mm;padding:6mm 5mm;font:8.5pt/1.35 "MingLiU","PMingLiU","細明體","Noto Serif CJK TC",serif}
+.paper .shop{text-align:center;font-weight:700;margin-bottom:1.2mm}
+.paper .scr{border:3px double #000;margin-bottom:1.5mm;break-inside:avoid}.paper .st{text-align:center;border-bottom:3px double #000;padding:.8mm;font-size:1.12em}
+.paper .sg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4mm 2.5mm;padding:1.5mm 2mm}.paper .sg.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.paper .sg>div{display:flex;gap:.8mm;min-width:0}.paper .sg span{flex:none;white-space:nowrap}.paper .sg b{font-weight:400;overflow-wrap:anywhere}.paper .sg .w2{grid-column:span 2}.paper .sg .w3{grid-column:1/-1}.paper .sg hr{grid-column:1/-1;border:0;border-top:1px dashed #000;margin:.6mm 0;width:100%}
+.paper table.lt th,.paper table.lt td{border:0;padding:.4mm .8mm;background:none;font-weight:400}.paper table.lt thead th{border-top:1px solid #000;border-bottom:1px solid #000}.paper table.lt tbody tr:last-child td{border-bottom:1px solid #000}
+.paper .cn{margin-top:1.2mm;font-weight:700}
 .paper.land{width:297mm}.paper.slip{width:241mm;font-size:10pt;line-height:1.25;padding:6mm 12mm}
 .paper h1{font-size:1.55em;margin:0;text-align:center}.paper h2{font-size:1.25em;margin:.1em 0 .5em;text-align:center;letter-spacing:.2em}
 .paper .c{text-align:center}
@@ -155,7 +162,7 @@ async function commit(ops){if(SRV)rev=(await api('commit',{rev,ops:ops.map(([op,
   for(const[a,t,r]of ops){const s=tx.objectStore(t);a=='put'?s.put(r):a=='del'?s.delete(r):s.clear()}
   tx.oncomplete=ok;tx.onerror=tx.onabort=()=>no(new Error('存檔失敗，資料沒有寫入：'+(tx.error?.message||'')))});
  for(const[a,t,r]of ops)a=='put'?D[t].set(r[TB[t]],structuredClone(r)):a=='del'?D[t].delete(r):D[t].clear();V++}
-const CFG0={shop:'（請設定店名）',tel:'',addr:'',taxid:'',rate:5,tax:1,ptax:1,cycle:180,paper:1,showTax:1,bkDays:1,note:'※ 更換之舊零件請當場點收，逾期恕不保管。',estNote:'※ 本估價單有效期限 15 天，拆檢後如有增加項目將另行通知。'};
+const CFG0={shop:'（請設定店名）',tel:'',addr:'',taxid:'',rate:5,tax:1,ptax:1,cycle:180,paper:3,showTax:1,bkDays:1,note:'※ 更換之舊零件請當場點收，逾期恕不保管。',estNote:'※ 本估價單有效期限 15 天，拆檢後如有增加項目將另行通知。'};
 const cfg=k=>D.cfg.get('main')?.[k]??CFG0[k];
 const all=t=>memo('all'+t,()=>[...D[t].values()].sort(by(r=>r[TB[t]])));
 function nextNo(t,pre,date){const p=pre+rd(date).replace(/\//g,'').slice(-6)+'-';let m=0;for(const k of D[t].keys())if(k.startsWith(p))m=Math.max(m,+k.slice(p.length)||0);return p+String(m+1).padStart(3,'0')}
@@ -254,8 +261,8 @@ async function look(root,fs,k){const f=fs.find(x=>x?.k==k);if(!f?.look)return fa
  if(r){const v=r[f.by||TB[f.look]||'code'];e.value=f.add?e.value+v:v;e._dirty=false;e.dispatchEvent(new Event('change',{bubbles:true}));e.focus()}return true}
 const focusK=()=>document.activeElement?.dataset?.k;
 /* ---------- 列印 ---------- */
-function preview(html,size='A4'){const p=$('#print'),c={A4:'',land:'land',slip:'slip'}[size];
- const pg={A4:'size:A4 portrait;margin:12mm 10mm 14mm',land:'size:A4 landscape;margin:10mm 10mm 14mm',slip:'size:241mm 140mm;margin:6mm 12mm 8mm'}[size];
+function preview(html,size='A4'){const p=$('#print'),c={A4:'',land:'land',slip:'slip',zh2:'zh2'}[size];
+ const pg={A4:'size:A4 portrait;margin:12mm 10mm 14mm',land:'size:A4 landscape;margin:10mm 10mm 14mm',slip:'size:241mm 140mm;margin:6mm 12mm 8mm',zh2:'size:140mm 280mm;margin:6mm 5mm 9mm'}[size];
  p.innerHTML=`<style>@page{${pg};@bottom-center{content:"第 " counter(page) " 頁，共 " counter(pages) " 頁";font-size:9pt}}</style><div class="tool"><button type="button" id="pgo">[F7] 列印</button><button type="button" id="pno">[Esc] 關閉</button><span>列印預覽</span></div><div class="paper ${c}">${html}</div>`;
  $('#pgo').onclick=doPrint;$('#pno').onclick=closePrint;p.classList.add('on');p.scrollTop=0;document.activeElement?.blur()}
 function closePrint(){$('#print').classList.remove('on');$('#print').innerHTML='';const L=layers.at(-1);L?.focus?.()}
@@ -264,7 +271,21 @@ const shopHead=t=>`<h1>${h(cfg('shop'))}</h1><div class="c">${[cfg('addr'),cfg('
 const cell=(c,v)=>c.num?(v===''||v==null?'':nf(v)):h(v);
 const tblHTML=(R)=>`<table><thead><tr>${R.cols.map(c=>`<th class="${c.num?'r':''}">${h(c.t)}</th>`).join('')}</tr></thead><tbody>${R.rows.map(r=>r.g!=null?`<tr class="g"><td colspan="${R.cols.length}">${h(r.g)}</td></tr>`:`<tr>${R.cols.map((c,i)=>`<td class="${c.num?'r':''}">${cell(c,r[i])}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${R.cols.length}">沒有符合的資料</td></tr>`}</tbody>${R.cols.some(c=>c.sum)?`<tfoot style="display:table-row-group"><tr>${R.cols.map((c,i)=>`<td class="${c.num?'r':''}">${c.sum?nf(sum(R.rows.filter(r=>!r.g),r=>r[i])):i?'':'合計'}</td>`).join('')}</tr></tfoot>`:''}</table>`;
 const C=(t,o='')=>({t,num:/[ns]/.test(o),sum:/s/.test(o)});
-function docPrint(t,d){const lab=hasLabor(t),slip=cfg('paper')==2?'slip':'A4',T={repair:'車輛維修單',est:'估價單',purch:'進貨單',ret:'進貨退出單',order:'訂貨單'}[t];const kv=(a,b,w)=>`<div class="${w?'w':''}">${a}：${h(b)}</div>`;
+/* 單據紙張：1.A4 2.中一刀(24×14cm) 3.中二刀(14×28cm) */
+const ps=()=>({1:'A4',2:'slip',3:'zh2'})[cfg('paper')]||'A4';
+const money=v=>N(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+/* 照輸入畫面的版面列印：外框、標題、欄位位置與畫面相同 */
+function cardHTML(title,fs,val,cols=3){return`<div class="scr"><div class="st">【 ${[...title].join(' ')} 】</div><div class="sg${cols==3?'':' two'}">${fs.map(f=>!f?'<div></div>':f.sep?'<hr>':`<div class="${f.s3?'w3':f.s2?'w2':''}"><span>${f.l}:</span><b>${h(val(f))}</b></div>`).join('')}</div></div>`}
+function fieldText(f,r){let v=show(f,r[f.k]);if(v===''||v==null)return'';v=String(v);
+ if(f.pair&&r[f.pair])v+=' '+r[f.pair];
+ if(f.nm){const x=f.look=='comp'?comp(r[f.k]):D[f.look]?.get(r[f.k]);if(x)v+=' '+x.name}
+ return f.n?v+' '+f.n:v}
+const shopLine=()=>`<div class="shop">${h(cfg('shop'))}　${h([cfg('tel')&&'電話 '+cfg('tel'),cfg('addr')].filter(Boolean).join('　'))}</div>`;
+function carPrint(t,d){const F=carF(t),pd=t=='repair'?paidOf('AR',d.no):0,o={sum:d.sum,tax:d.tax,grand:d.grand,paid:pd,unpaid:d.grand-pd};
+ const val=f=>f.out?money(o[f.k]):f.k=='taxType'?`${d.taxType} (1.稅內含2.稅外加)`:fieldText(f,d);
+ const rows=d.lines.map((l,i)=>`<tr><td>${String(i+1).padStart(2,'0')}</td><td>${h(l.code)}</td><td>${h(l.name)}</td><td class="r">${f1(l.qty)}</td><td class="r">${f1(l.price)}</td><td class="r">${l.disc??''}</td><td class="r">${N(l.labor)?h(l.labor):''}</td><td class="r">${f1(lineSub(t,l))}</td></tr>`).join('');
+ preview(shopLine()+cardHTML(DC[t].t,F,val)+`<table class="lt"><thead><tr><th>NO</th><th>零件代號</th><th>品　　名</th><th class="r">數量</th><th class="r">單價</th><th class="r">折數</th><th class="r">工資</th><th class="r">小　計</th></tr></thead><tbody>${rows}</tbody></table><div class="cn">新臺幣 ${cn(d.grand)}</div><div class="note">${h(cfg(t=='est'?'estNote':'note'))}</div><div class="sign"><div>客戶簽名 <span></span></div><div>經手人 <span></span></div></div>`,ps())}
+function docPrint(t,d){if(hasLabor(t))return carPrint(t,d);const lab=hasLabor(t),slip=ps(),T={repair:'車輛維修單',est:'估價單',purch:'進貨單',ret:'進貨退出單',order:'訂貨單'}[t];const kv=(a,b,w)=>`<div class="${w?'w':''}">${a}：${h(b)}</div>`;
  const x=D.cust.get(d.plate)||{},v=D.vendor.get(d.vendor)||{};
  const head=lab?kv('單號',d.no)+kv('日期',rd(d.date))+kv('維修人',D.emp.get(d.tech)?.name||d.tech)+kv('車牌號碼',d.plate)+kv('車主',d.name)+kv('電話',d.tel)+kv('車種',d.model)+kv('公里數',d.km?nf(d.km):'')+kv('地址',d.addr,1)+kv('檢驗日',rd(d.insp))+(d.ins?kv('公司',comp(d.ins)?.name||d.ins)+kv('賠案號碼',d.claim):'')+(d.note?kv('備註',d.note,1):'')
   :kv('單號',d.no)+kv('日期',rd(d.date))+kv(t=='order'?'預進日期':'訂單單號',t=='order'?rd(d.due):d.orderNo||'')+kv('廠商',`${d.vendor} ${v.name||''}`)+kv('電話',v.tel)+kv('廠商單號',d.ref||'')+(d.note?kv('備註',d.note,1):'');
@@ -314,7 +335,7 @@ function master(t,init){return new Promise(ok=>{const M=MS[t],key=TB[t];let cur=
   F2:async()=>{const r={...cur,...getF(g,M.f)};for(const f of M.f)if(f?.must&&!D[f.look].has(r[f.k])){bad($(`[data-k="${f.k}"]`,g));throw Error(`${f.l}「${r[f.k]}」尚未建檔`)}
    await commit([['put',t,r]]);saved=r;load(D[t].get(r[key]));hint(L,`已存檔：${r[key]} ${r.name||''}`)},
   F5:async()=>{if(!cur)return hint(L,'請先查詢要刪除的資料',1);if(used(t,cur[key]))throw Error(`「${cur[key]}」已有單據或帳款使用，不可刪除`);if(await ask(`確定刪除「${cur[key]} ${cur.name||''}」？刪除後無法復原。`)){await commit([['del',t,cur[key]]]);fresh();hint(L,'已刪除')}},
-  F7:()=>M.ana?runReport(CATREP):preview(shopHead(M.t.replace('建檔','')+'一覽表')+tblHTML({cols:M.c.map(k=>{const f=M.f.find(x=>x?.k==k);return C(f.l,f.t=='num'?'n':'')}),rows:all(t).map(r=>M.c.map(k=>show(M.f.find(x=>x?.k==k),r[k])))}),'land'),
+  F7:()=>M.ana?runReport(CATREP):M.cols==3&&cur?preview(shopLine()+cardHTML(M.t,M.f,f=>f.out?M.out(cur)[f.k]??'':fieldText(f,cur)),ps()):preview(shopHead(M.t.replace('建檔','')+'一覽表')+tblHTML({cols:M.c.map(k=>{const f=M.f.find(x=>x?.k==k);return C(f.l,f.t=='num'?'n':'')}),rows:all(t).map(r=>M.c.map(k=>show(M.f.find(x=>x?.k==k),r[k])))}),'land'),
   F10:()=>hint(L,'重點輸入功能尚未設定'),End:async()=>{if(await keep())fresh()},PageUp:()=>mv(-1),PageDown:()=>mv(1),Escape:async()=>{if(await keep()){L.close();ok(saved)}}};
  init?.[key]&&D[t].has(init[key])?load(D[t].get(init[key])):fresh(init)})}
 /* ---------- 單據（維修、估價、進貨、退出、訂貨） ---------- */
@@ -396,7 +417,7 @@ function docScreen(t,init){return new Promise(ok=>{const K=DC[t],lab=hasLabor(t)
 const PF=[{k:'disc',l:'－折讓金額',t:'num',min:0},{k:'deduct',l:'－扣分金額',t:'num',min:0},{k:'chq',l:'－實X支票',t:'num',min:0},{k:'chqNo',l:'　支票號碼',t:'code'},{k:'chqDue',l:'　到期日',t:'date'},{k:'cash',l:'－實X現金',t:'num',min:0}];
 const pf=dir=>PF.map(f=>({...f,l:f.l.replace('X',dir=='AR'?'收':'付')}));
 const payNo=(dir,d)=>nextNo('pay',dir=='AR'?'R':'Y',d);
-function payPrint(p){const ar=p.dir=='AR';preview(shopHead(ar?'收款單':'付款單')+`<div class="kv"><div>單號：${h(p.no)}</div><div>日期：${rd(p.date)}</div><div>${p.ref?'單據：'+h(p.ref):'入帳月份：'+rm(p.month)}</div><div class="w">對象：${h(p.party.slice(2)+' '+partyName(p.party))}</div></div>`+tblHTML({cols:[C('項目'),C('金額','n'),C('說明')],rows:[['折讓金額',p.disc,''],['扣分金額',p.deduct,''],[ar?'實收支票':'實付支票',p.chq,[p.chqNo,p.chqDue&&'到期 '+rd(p.chqDue)].filter(Boolean).join('　')],[ar?'實收現金':'實付現金',p.cash,'']]})+`<div class="tot"><span>沖帳合計 ${nf(payAmt(p))}</span><span>結餘 ${nf(p.bal)}</span></div><div class="sign"><div>${ar?'付款人':'收款人'} <span></span></div><div>經手人 <span></span></div></div>`,cfg('paper')==2?'slip':'A4')}
+function payPrint(p){const ar=p.dir=='AR';preview(shopHead(ar?'收款單':'付款單')+`<div class="kv"><div>單號：${h(p.no)}</div><div>日期：${rd(p.date)}</div><div>${p.ref?'單據：'+h(p.ref):'入帳月份：'+rm(p.month)}</div><div class="w">對象：${h(p.party.slice(2)+' '+partyName(p.party))}</div></div>`+tblHTML({cols:[C('項目'),C('金額','n'),C('說明')],rows:[['折讓金額',p.disc,''],['扣分金額',p.deduct,''],[ar?'實收支票':'實付支票',p.chq,[p.chqNo,p.chqDue&&'到期 '+rd(p.chqDue)].filter(Boolean).join('　')],[ar?'實收現金':'實付現金',p.cash,'']]})+`<div class="tot"><span>沖帳合計 ${nf(payAmt(p))}</span><span>結餘 ${nf(p.bal)}</span></div><div class="sign"><div>${ar?'付款人':'收款人'} <span></span></div><div>經手人 <span></span></div></div>`,ps())}
 async function payList(dir,way,f=()=>true){const r=await pick(`${dir=='AR'?'收款':'付款'}紀錄（選取後可列印或刪除）`,[['單號',p=>p.no],['日期',p=>rd(p.date)],['對象',p=>p.party.slice(2)+' '+partyName(p.party)],['單據/月份',p=>p.ref||rm(p.month)],['折讓扣分',p=>N(p.disc)+N(p.deduct),1],['支票',p=>p.chq,1],['現金',p=>p.cash,1]],all('pay').filter(p=>p.dir==dir&&(way=='doc')==!!p.ref&&f(p)).reverse());
  if(!r)return;const a=await dlg(`${r.no}　${partyName(r.party)}　沖帳 ${nf(payAmt(r))} 元`,[['列印','p'],['刪除','d'],['取消',0]],0);if(a=='p')payPrint(r);if(a=='d'&&await ask(`確定刪除 ${r.no}？刪除後這筆款項會變回未付。`))await commit([['del','pay',r.no]])}
 function payDoc(dir,no){return new Promise(ok=>{const ar=dir=='AR',tb=ar?'repair':'purch',F=[{k:'ref',l:ar?'維修單號':'進貨單號',t:'code',key:1,look:tb},{k:'date',l:ar?'收款日期':'付款日期',t:'date',req:1},...pf(dir)];
@@ -516,13 +537,13 @@ async function backupMenu(){if(SRV)return srvBackup();const b=D.cfg.get('bk')?.d
 const hash=s=>{let a=5381;for(const c of 'car'+s)a=(a*33^c.codePointAt(0))>>>0;return a.toString(36)};
 async function setPw(){const old=D.cfg.get('pw')?.v;const r=await form('系統密碼設定（新密碼空白＝取消密碼）\n此密碼用來防止他人隨手開啟，並未加密資料。',[...(old?[{k:'o',l:'舊密碼',pw:1}]:[]),{k:'a',l:'新密碼',pw:1},{k:'b',l:'再輸入一次',pw:1}]);if(!r)return;if(old&&hash(r.o)!=old)throw Error('舊密碼不正確');if(r.a!=r.b)throw Error('兩次輸入的新密碼不同');await commit([r.a?['put','cfg',{k:'pw',v:hash(r.a)}]:['del','cfg','pw']]);await msg(r.a?'密碼已設定，下次開啟時需要輸入。':'密碼已取消')}
 const saveCfg=r=>commit([['put','cfg',{...CFG0,...D.cfg.get('main'),...r,k:'main'}]]);
-async function setCfg(){const fs=[{k:'rate',l:'營業稅率%',t:'num',min:0,req:1},{k:'tax',l:'維修稅別',t:'num',min:1,req:1,w:3,n:'1.內含 2.外加 3.免稅'},{k:'ptax',l:'進貨稅別',t:'num',min:1,req:1,w:3,n:'1.內含 2.外加 3.免稅'},{k:'showTax',l:'列印稅金',t:'num',w:3,n:'1.印 2.不印'},{k:'paper',l:'單據紙張',t:'num',min:1,req:1,w:3,n:'1.A4 2.中一刀'},{k:'cycle',l:'保養週期',t:'num',min:1,req:1,w:5,n:'天'},{k:'bkDays',l:'備份提醒',t:'num',min:1,req:1,w:5,n:'天未備份就提醒'}];const r=await form('系統參數設定',fs,Object.fromEntries(fs.map(f=>[f.k,cfg(f.k)])));if(!r)return;if(r.tax>3||r.ptax>3||r.paper>2)throw Error('設定值超出範圍，尚未存檔');await saveCfg(r)}
+async function setCfg(){const fs=[{k:'rate',l:'營業稅率%',t:'num',min:0,req:1},{k:'tax',l:'維修稅別',t:'num',min:1,req:1,w:3,n:'1.內含 2.外加 3.免稅'},{k:'ptax',l:'進貨稅別',t:'num',min:1,req:1,w:3,n:'1.內含 2.外加 3.免稅'},{k:'showTax',l:'列印稅金',t:'num',w:3,n:'1.印 2.不印'},{k:'paper',l:'單據紙張',t:'num',min:1,req:1,w:3,n:'1.A4 2.中一刀(24×14) 3.中二刀(14×28)'},{k:'cycle',l:'保養週期',t:'num',min:1,req:1,w:5,n:'天'},{k:'bkDays',l:'備份提醒',t:'num',min:1,req:1,w:5,n:'天未備份就提醒'}];const r=await form('系統參數設定',fs,Object.fromEntries(fs.map(f=>[f.k,cfg(f.k)])));if(!r)return;if(r.tax>3||r.ptax>3||r.paper>3)throw Error('設定值超出範圍，尚未存檔');await saveCfg(r)}
 async function setShop(){const fs=[{k:'shop',l:'店　　名',req:1},{k:'tel',l:'電　　話'},{k:'addr',l:'地　　址'},{k:'taxid',l:'統一編號'},{k:'note',l:'維修單備註'},{k:'estNote',l:'估價單備註'}];const r=await form('店家抬頭與單據備註（會印在所有單據上）',fs,Object.fromEntries(fs.map(f=>[f.k,cfg(f.k)])));if(r)await saveCfg(r)}
 async function rePlate(){const r=await form('更新牌照號碼（歷史維修與帳款一併更新）',[{k:'a',l:'原車牌',t:'code',look:'cust',req:1},{k:'b',l:'新車牌',t:'code',req:1}]);if(!r)return;const c=findPlate(r.a);if(!c)throw Error('查無原車牌');const x=findPlate(r.b);if(x&&x.plate!=c.plate)throw Error(`新車牌 ${r.b} 已有客戶資料`);if(r.b==c.plate)throw Error('新舊車牌相同');
  const ops=[['del','cust',c.plate],['put','cust',{...c,plate:r.b,note:[c.note,`原車牌 ${c.plate}`].filter(Boolean).join('；')}]];for(const t of ['repair','est'])for(const d of all(t))if(d.plate==c.plate)ops.push(['put',t,{...d,plate:r.b}]);for(const p of all('pay'))if(p.party=='P:'+c.plate)ops.push(['put','pay',{...p,party:'P:'+r.b}]);
  if(await ask(`${c.plate} → ${r.b}\n將更新 ${ops.length-2} 筆單據與帳款，確定嗎？`)){await commit(ops);await msg('牌照號碼已更新')}}
 function memoPad(){const L=open(`<div class="h">【 記 事 本 】</div><div class="txt" style="max-width:none"><textarea aria-label="記事本">${h(D.cfg.get('memo')?.v)}</textarea></div><div class="keys">${btn('F2','存檔')}${btn('F7','列印')}${btn('Escape','退出')}</div><div class="hint"></div>`);const t=$('textarea',L.el);let s=t.value;t.focus();L.keys={F2:async()=>{await commit([['put','cfg',{k:'memo',v:t.value}]]);s=t.value;hint(L,'已存檔')},F7:()=>preview(shopHead('記事')+`<div style="white-space:pre-wrap">${h(t.value)}</div>`),Escape:async()=>{if(t.value==s||await ask('記事尚未存檔，要放棄修改嗎？'))L.close()}}}
-function help(){const L=open(`<div class="h">【 操 作 說 明 】</div><div class="txt"><p>主選單：←→ 換選單，↑↓ 選項目，Enter 進入；也可直接按項目前的數字或字母，或用滑鼠點選。</p><p>輸入畫面：Enter 到下一欄，Shift+Enter 回上一欄，F1 查詢，F2 存檔，F7 列印，Esc 退出。▼ 可開啟選單。</p><p>日期：民國年，輸入 1151216 或 115/12/16 都可以。折數：100 為原價，90 為九折。</p><p>維修單：輸入車牌會自動帶出車主資料，新車牌存檔時自動建檔。零件欄可輸入代號或部分品名。只收工資時，代號空白、直接打品名與工資。</p><p>庫存：期初庫存＋進貨－退出－維修用料－不良品，由系統自動計算。盤點有差異時，用不良品或修改期初庫存調整。</p><p>客戶廠商：公司客戶建在「廠商資料」，維修單的公司代號可以填它或保險公司代號，帳款就算在該公司。</p><p>帳款：單張收付款用「現金收／付款」，整月一起結用「月結收／付款」。月結款由最舊的單據開始沖帳，溢付自動留到下期。填了保險公司代號的維修單，帳款算在保險公司。</p><p>列印：按 F7 看預覽，再按一次 F7 送印表機。點陣印表機用中一刀報表紙時，請在「系統參數設定」把單據紙張改成 2，並在列印視窗選同尺寸紙張、縮放 100%。</p><p>備份：${SRV?'資料存在電腦裡的 car.db，清除瀏覽器紀錄不影響。系統每天自動備份；請到「資料備份」把第二備份位置設為隨身碟，以防硬碟故障。':'資料存在這台電腦的這個瀏覽器裡。清除瀏覽資料、換電腦或換瀏覽器，資料就不會在；請每天備份並複製到隨身碟。'}</p></div><div class="keys">${btn('Escape','退出')}</div>`);L.keys={Escape:()=>L.close()}}
+function help(){const L=open(`<div class="h">【 操 作 說 明 】</div><div class="txt"><p>主選單：←→ 換選單，↑↓ 選項目，Enter 進入；也可直接按項目前的數字或字母，或用滑鼠點選。</p><p>輸入畫面：Enter 到下一欄，Shift+Enter 回上一欄，F1 查詢，F2 存檔，F7 列印，Esc 退出。▼ 可開啟選單。</p><p>日期：民國年，輸入 1151216 或 115/12/16 都可以。折數：100 為原價，90 為九折。</p><p>維修單：輸入車牌會自動帶出車主資料，新車牌存檔時自動建檔。零件欄可輸入代號或部分品名。只收工資時，代號空白、直接打品名與工資。</p><p>庫存：期初庫存＋進貨－退出－維修用料－不良品，由系統自動計算。盤點有差異時，用不良品或修改期初庫存調整。</p><p>客戶廠商：公司客戶建在「廠商資料」，維修單的公司代號可以填它或保險公司代號，帳款就算在該公司。</p><p>帳款：單張收付款用「現金收／付款」，整月一起結用「月結收／付款」。月結款由最舊的單據開始沖帳，溢付自動留到下期。填了保險公司代號的維修單，帳款算在保險公司。</p><p>列印：按 F7 看預覽，再按一次 F7 送印表機。用點陣印表機與連續報表紙時，請在「系統參數設定」選單據紙張（2 是中一刀 24×14 公分，3 是中二刀 14×28 公分），並在列印視窗選同尺寸紙張、縮放 100%。</p><p>備份：${SRV?'資料存在電腦裡的 car.db，清除瀏覽器紀錄不影響。系統每天自動備份；請到「資料備份」把第二備份位置設為隨身碟，以防硬碟故障。':'資料存在這台電腦的這個瀏覽器裡。清除瀏覽資料、換電腦或換瀏覽器，資料就不會在；請每天備份並複製到隨身碟。'}</p></div><div class="keys">${btn('Escape','退出')}</div>`);L.keys={Escape:()=>L.close()}}
 /* ---------- 示範資料 ---------- */
 async function demo(){const o=[],P=(t,r)=>o.push(['put',t,r]),T=today(),d=n=>addDays(T,n);
  [['01','轎車A款','示範廠牌'],['02','休旅車B款','示範廠牌'],['03','貨車C款','示範廠牌']].forEach(x=>P('model',{code:x[0],name:x[1],maker:x[2]}));[['1','白色'],['2','黑色'],['3','銀色']].forEach(x=>P('feature',{code:x[0],name:x[1]}));[['A1','臺北市中山區'],['B1','新北市板橋區']].forEach(x=>P('addr',{code:x[0],name:x[1]}));
