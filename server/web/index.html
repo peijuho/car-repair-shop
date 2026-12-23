@@ -181,14 +181,17 @@ function open(html,keys={},cls=''){const el=document.createElement('div');el.cla
  const L={el,keys,back:document.activeElement};layers.push(L);L.close=()=>{const i=layers.indexOf(L);if(i<0)return;layers.splice(i,1);el.remove();if(L.back?.isConnected)L.back.focus({preventScroll:true})};
  /* 滑鼠點功能鍵時不搶走游標，才知道要查哪一欄；未確認的輸入先寫入 */
  el.addEventListener('mousedown',e=>{if(e.target.closest('.keys [data-key]'))e.preventDefault()});
- el.addEventListener('click',e=>{const b=e.target.closest('[data-key]');if(!b)return;const a=document.activeElement;if(b.closest('.keys')&&a?._dirty&&a.matches('input')&&el.contains(a)){a._dirty=false;a.dispatchEvent(new Event('change',{bubbles:true}))}if(layers.at(-1)===L)fire(L,b.dataset.key)});return L}
+ el.addEventListener('click',e=>{const b=e.target.closest('[data-key]');if(!b)return;const a=document.activeElement;if(b.closest('.keys'))settle(L,a,b.dataset.key);if(layers.at(-1)===L)fire(L,b.dataset.key)});return L}
+/* 按功能鍵前先確認正在輸入的欄位。用離開欄位觸發瀏覽器自己的 change，只會處理一次 */
+let pressing='';
+function settle(L,a,k){if(!a?._dirty||!a.matches?.('input')||!L.el.contains(a))return;pressing=k;try{a.blur()}finally{pressing=''}const t=layers.at(-1);if(t===L)a.focus();else t.back=a}
 async function fire(L,k){const f=L.keys[k];if(!f||L.busy)return;L.busy=true;try{await f()}catch(e){console.error(e);await msg(e.message);reloadIf(e)}finally{L.busy=false}}
 const reloadIf=e=>{if(e.reload){idb=null;location.reload()}};
 document.addEventListener('keydown',e=>{if(e.isComposing||e.keyCode==229)return;
  if($('#print').classList.contains('on')){if(e.key=='Escape'){e.preventDefault();closePrint()}else if(e.key=='F7'||e.key=='Enter'){e.preventDefault();doPrint()}return}
  const L=layers.at(-1);if(!L)return;const k=(e.ctrlKey||e.altKey?'Ctrl+':'')+e.key,a=document.activeElement;
  if(/^F([1-9]|10)$/.test(e.key))e.preventDefault();
- if(L.keys[k]){e.preventDefault();if(a?.matches?.('input')&&L.el.contains(a)&&/^(F\d+|Page|Ctrl\+Page|End)/.test(k)&&a._dirty){a._dirty=false;a.dispatchEvent(new Event('change',{bubbles:true}))}if(layers.at(-1)===L)fire(L,k);return}
+ if(L.keys[k]){e.preventDefault();if(/^(F\d+|Page|Ctrl\+Page|End)/.test(k))settle(L,a,k);if(layers.at(-1)===L)fire(L,k);return}
  if(L.raw?.(e))return;
  if(e.key=='Enter'&&a?.matches('input')&&L.el.contains(a)){e.preventDefault();step(L,a,e.shiftKey?-1:1)}
  else if((e.key=='ArrowDown'||e.key=='ArrowUp')&&a?.matches('input')&&L.el.contains(a)){e.preventDefault();const i=a.dataset.i;const t=i!=null&&$(`input[data-i="${+i+(e.key=='ArrowDown'?1:-1)}"][data-c="${a.dataset.c}"]`,L.el);if(t){t.focus();t.select()}else if(i==null||e.key=='ArrowUp')step(L,a,e.key=='ArrowDown'?1:-1)}});
@@ -330,7 +333,7 @@ function docScreen(t,init){return new Promise(ok=>{const K=DC[t],lab=hasLabor(t)
  const go=async f=>{if(!await keep())return;const a=all(t).slice().sort(by(d=>d.date+d.no)).filter(f.filter||(()=>true));const i=cur?a.findIndex(d=>d.no==cur.no):-1;const r=f.n<0?(cur?a[i-1]:a.at(-1)):(cur?a[i+1]:null);r?load(r):hint(L,f.n<0?'前面沒有單據了':'已是最後一張',1)};
  g.addEventListener('input',e=>{dirty=true});g.addEventListener('focusin',e=>{if(e.target.dataset.i)info(+e.target.dataset.i)});
  g.addEventListener('change',e=>{const el=e.target,k=el.dataset.k,c=el.dataset.c;dirty=true;
-  if(c){const i=+el.dataset.i,l=lines[i];if(c=='code'){const v=code(el.value);l.code=v;const it=D.item.get(v);if(it)useItem(i,it);else{rowUp(i);if(v&&all('item').some(x=>(x.code+x.name.toUpperCase()).includes(v)))pick('查詢：庫存商品',lookCols('item'),all('item'),v).then(r=>{if(r){useItem(i,r);const z=$(`[data-i="${i}"][data-c="qty"]`,g);z.focus();z.select()}});else if(v)hint(L,`代號 ${v} 尚未建檔，存檔時可自動建立`)}}
+  if(c){const i=+el.dataset.i,l=lines[i];if(c=='code'){const v=code(el.value);l.code=v;const it=D.item.get(v);if(it)useItem(i,it);else{rowUp(i);if(pressing!='F1'&&v&&all('item').some(x=>(x.code+x.name.toUpperCase()).includes(v)))pick('查詢：庫存商品',lookCols('item'),all('item'),v).then(r=>{if(r){useItem(i,r);const z=$(`[data-i="${i}"][data-c="qty"]`,g);z.focus();z.select()}});else if(v)hint(L,`代號 ${v} 尚未建檔，存檔時可自動建立`)}}
    else if(c=='name'){l.name=el.value.trim();if(l.name&&l.qty==='')l.qty=1;if(lab&&l.name&&l.disc==='')l.disc=100;rowUp(i)}
    else{const v=half(el.value).replace(/,/g,'').trim();if(v!==''&&!isFinite(v)){bad(el);return hint(L,'請輸入數字',1)}el.classList.remove('bad');l[c]=v===''?'':+v;rowUp(i)}return}
   names(g,F);if(k=='no'){const r=D[t].get(code(el.value));if(r){if(r!==cur)load(r)}else{el.value=cur?cur.no:nextNo(t,K.p,today());hint(L,'查無此單號',1)}}
