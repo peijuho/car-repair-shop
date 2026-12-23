@@ -165,7 +165,8 @@ async function commit(ops){if(SRV)rev=(await api('commit',{rev,ops:ops.map(([op,
 const CFG0={shop:'（請設定店名）',tel:'',addr:'',taxid:'',rate:5,tax:1,ptax:1,cycle:180,paper:3,showTax:1,bkDays:1,note:'',estNote:'※ 本估價單有效期限 15 天，拆檢後如有增加項目將另行通知。'};
 const cfg=k=>D.cfg.get('main')?.[k]??CFG0[k];
 const all=t=>memo('all'+t,()=>[...D[t].values()].sort(by(r=>r[TB[t]])));
-function nextNo(t,pre,date){const p=pre+rd(date).replace(/\//g,'').slice(-6)+'-';let m=0;for(const k of D[t].keys())if(k.startsWith(p))m=Math.max(m,+k.slice(p.length)||0);return p+String(m+1).padStart(3,'0')}
+const noDay=d=>rd(d).replace(/\//g,'').padStart(7,'0');
+function nextNo(t,pre,date){const p=pre+noDay(date)+'-';let m=0;for(const k of D[t].keys())if(k.startsWith(p))m=Math.max(m,+k.slice(p.length)||0);return p+String(m+1).padStart(3,'0')}
 const strip=s=>code(s).replace(/[-\s]/g,'');
 const findPlate=s=>{const k=code(s);return D.cust.get(k)||memo('pl',()=>new Map(all('cust').map(c=>[strip(c.plate),c]))).get(strip(s))};
 /* ---------- 計算 ---------- */
@@ -376,7 +377,7 @@ function docScreen(t,init){return new Promise(ok=>{const K=DC[t],lab=hasLabor(t)
   const ops=[],nw=[...new Set(ls.filter(l=>l.code&&!D.item.has(l.code)).map(l=>l.code))];
   if(nw.length){if(!await ask(`零件代號 ${nw.join('、')} 尚未建檔，要自動建立商品資料嗎？`))throw Error('尚未存檔。請改選已建檔的零件，或清空代號只留品名。');for(const c of nw){const l=ls.find(x=>x.code==c);ops.push(['put','item',{code:c,name:l.name,cost:lab?0:l.price,price:lab?l.price:0,safe:0,open:0}])}}
   if(r.ins&&!comp(r.ins)){bad(q('ins'));throw Error(`公司代號「${r.ins}」尚未在客戶廠商或保險公司資料建檔`)}if(r.tech&&!D.emp.has(r.tech)){bad(q('tech'));throw Error(`維修人「${r.tech}」尚未在員工資料建檔`)}if(!lab&&!D.vendor.has(r.vendor)){bad(q('vendor'));throw Error(`廠商「${r.vendor}」尚未建檔`)}
-  const no=cur?cur.no:(!r.no||D[t].has(r.no)||r.no==nextNo(t,K.p,today())||!/^[A-Z]?\d{6}-\d+$/.test(r.no))?nextNo(t,K.p,r.date):r.no;
+  const no=cur?cur.no:(!r.no||D[t].has(r.no)||r.no==nextNo(t,K.p,today())||!/^[A-Z]?\d{6,7}-\d+$/.test(r.no))?nextNo(t,K.p,r.date):r.no;
   if(lab){for(const l of ls)l.cost=l.cost??N(D.item.get(l.code)?.cost);const c=findPlate(r.plate);if(c)r.plate=c.plate;
    const b=c?{...c}:{plate:r.plate,name:r.name,tel:r.tel,addr:r.addr,model:r.model};if(t=='repair'&&(!c||![...D.repair.values()].some(d=>d.plate==r.plate&&d.no!=no&&d.date>r.date))){if(r.km)b.km=r.km;if(r.insp)b.insp=r.insp}ops.push(['put','cust',b])}
   if(t=='purch')for(const l of ls){const it=D.item.get(l.code);if(it&&l.price>0&&![...D.purch.values()].some(d=>d.no!=no&&d.date>r.date&&d.lines.some(x=>x.code==l.code)))ops.push(['put','item',{...it,cost:l.price}])}
@@ -551,7 +552,7 @@ async function demo(){const o=[],P=(t,r)=>o.push(['put',t,r]),T=today(),d=n=>add
  P('emp',{code:'01',name:'示範師傅甲',job:'技師'});P('emp',{code:'02',name:'示範師傅乙',job:'技師'});P('vendor',{code:'V01',name:'示範汽材行',tel:'02-0000-0001'});P('vendor',{code:'V02',name:'示範輪胎行',tel:'02-0000-0002'});P('insurer',{code:'I01',name:'示範產物保險',tel:'02-0000-0003'});
  const it={};[['OIL-01','全合成機油','罐',180,300,0,'1',24,40,'V01'],['FLT-01','機油芯','個',80,180,100,'1',10,15,'V01'],['BRK-01','前煞車來令片','組',650,1200,600,'2',4,3,'V01'],['BAT-01','電瓶 55B24','個',1500,2600,200,'3',2,2,'V01'],['TIR-01','輪胎 205/55R16','條',1900,2800,100,'4',8,8,'V02']].forEach(x=>P('item',it[x[0]]={code:x[0],name:x[1],unit:x[2],cost:x[3],price:x[4],labor:x[5],cat:x[6],safe:x[7],open:x[8],vendor:x[9]}));
  const cs=[{plate:'DEM-0001',name:'示範車主一',tel:'0900-000-001',model:'轎車A款',addr:'臺北市中山區示範路1號',birth:'1975-'+T.slice(5,7)+'-15',color:'白色',year:'2018',insp:d(20),insDue:d(12),km:45200},{plate:'DEM-0002',name:'示範車主二',tel:'0900-000-002',model:'休旅車B款',addr:'新北市板橋區示範街2號',birth:'1982-03-08',insp:d(120),insDue:d(-5),km:88010,ins:'I01'},{plate:'DEM-0003',name:'示範貨運行',tel:'0900-000-003',model:'貨車C款',addr:'臺北市中山區示範路3號',insp:d(200),insDue:d(90),km:150300}];cs.forEach(c=>P('cust',c));
- const seq={},no=(p,x)=>{const k=p+rd(x).replace(/\//g,'').slice(-6);seq[k]=(seq[k]||0)+1;return k+'-'+String(seq[k]).padStart(3,'0')};
+ const seq={},no=(p,x)=>{const k=p+noDay(x);seq[k]=(seq[k]||0)+1;return k+'-'+String(seq[k]).padStart(3,'0')};
  const doc=(t,p,x,r,ls)=>{const lines=ls.map(([c,q,nm,w])=>c?{code:c,name:it[c].name,qty:q,price:hasLabor(t)?it[c].price:it[c].cost,...(hasLabor(t)?{disc:100,labor:it[c].labor,cost:it[c].cost}:{})}:{code:'',name:nm,qty:1,price:0,disc:100,labor:w,cost:0});const z={no:no(p,x),date:x,taxType:1,rate:5,...r,lines};Object.assign(z,totals(t,lines,1,5));P(t,z);return z};
  const car=i=>({plate:cs[i].plate,name:cs[i].name,tel:cs[i].tel,addr:cs[i].addr,model:cs[i].model});
  doc('repair','',d(-400),{...car(1),tech:'01',km:71000},[['OIL-01',4],['FLT-01',1]]);const a=doc('repair','',d(-35),{...car(0),tech:'01',km:44000},[['OIL-01',4],['FLT-01',1]]);doc('repair','',d(-8),{...car(2),tech:'02',km:150300},[['BRK-01',1],['',1,'檢查費',300]]);doc('repair','',d(-3),{...car(1),tech:'02',km:88010,ins:'I01',claim:'CLM-0001'},[['',1,'鈑金工資',4500],['',1,'烤漆工資',6000]]);doc('repair','',T,{...car(0),tech:'01',km:45200},[['TIR-01',2],['BAT-01',1]]);

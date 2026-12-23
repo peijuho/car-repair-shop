@@ -49,7 +49,8 @@ async function commit(ops){if(SRV)rev=(await api('commit',{rev,ops:ops.map(([op,
 const CFG0={shop:'（請設定店名）',tel:'',addr:'',taxid:'',rate:5,tax:1,ptax:1,cycle:180,paper:3,showTax:1,bkDays:1,note:'',estNote:'※ 本估價單有效期限 15 天，拆檢後如有增加項目將另行通知。'};
 const cfg=k=>D.cfg.get('main')?.[k]??CFG0[k];
 const all=t=>memo('all'+t,()=>[...D[t].values()].sort(by(r=>r[TB[t]])));
-function nextNo(t,pre,date){const p=pre+rd(date).replace(/\//g,'').slice(-6)+'-';let m=0;for(const k of D[t].keys())if(k.startsWith(p))m=Math.max(m,+k.slice(p.length)||0);return p+String(m+1).padStart(3,'0')}
+const noDay=d=>rd(d).replace(/\//g,'').padStart(7,'0');
+function nextNo(t,pre,date){const p=pre+noDay(date)+'-';let m=0;for(const k of D[t].keys())if(k.startsWith(p))m=Math.max(m,+k.slice(p.length)||0);return p+String(m+1).padStart(3,'0')}
 const strip=s=>code(s).replace(/[-\s]/g,'');
 const findPlate=s=>{const k=code(s);return D.cust.get(k)||memo('pl',()=>new Map(all('cust').map(c=>[strip(c.plate),c]))).get(strip(s))};
 /* ---------- 計算 ---------- */
