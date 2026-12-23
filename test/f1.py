@@ -1,7 +1,7 @@
 """F1 查詢品名：鍵盤與滑鼠、維修單與進貨單"""
 import pathlib
 from playwright.sync_api import sync_playwright
-U=next((pathlib.Path(__file__).resolve().parent.parent/'dist').glob('*.html')).as_uri()
+U=(pathlib.Path(__file__).resolve().parent.parent/'server/web/index.html').as_uri()
 with sync_playwright() as p:
     b=p.chromium.launch();g=b.new_page(viewport={'width':1366,'height':768});g.goto(U);w=g.wait_for_timeout;K=g.keyboard;w(500)
     g.click('.btns button:has-text("直接開始使用")');w(300);K.press('Escape');w(200)

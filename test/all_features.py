@@ -1,8 +1,8 @@
-"""逐項測試全部功能並核對數字。參數：網址（資料庫版須已啟動且為空白資料庫；省略則測 HTML 版）"""
+"""逐項測試全部功能並核對數字。參數：網址（資料庫版須已啟動且為空白資料庫；省略則只測畫面，不經過資料庫程式）"""
 import sys,pathlib,tempfile,json,datetime as dt
 from playwright.sync_api import sync_playwright
 ROOT=pathlib.Path(__file__).resolve().parent.parent
-U=sys.argv[1] if len(sys.argv)>1 else next((ROOT/'dist').glob('*.html')).as_uri()
+U=sys.argv[1] if len(sys.argv)>1 else (ROOT/'server/web/index.html').as_uri()
 SRV=U.startswith('http');T=dt.date.today();roc=lambda d:f'{d.year-1911}{d:%m%d}';day=lambda n:T+dt.timedelta(n)
 res=[]
 def ok(n,c,x=''):

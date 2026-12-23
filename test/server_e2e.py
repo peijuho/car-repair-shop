@@ -39,7 +39,7 @@ with sync_playwright() as p:
     ok('自動備份還原',g.evaluate("JSON.stringify(all('repair'))")==full);ok('還原前另存',any('還原前' in x for x in g.evaluate("api('info')")['list']))
     ok('擋掉路徑穿越','不正確' in g.evaluate("api('restore','../car.db').catch(e=>e.message)"))
     # 舊版 HTML 備份檔轉入
-    h=b.new_context().new_page();h.goto('file://'+glob.glob(os.path.dirname(os.path.abspath(__file__))+'/../dist/*.html')[0]);h.wait_for_timeout(500);h.keyboard.press('Enter');h.wait_for_timeout(600)
+    h=b.new_context().new_page();h.goto('file://'+os.path.realpath(os.path.dirname(os.path.abspath(__file__))+'/../server/web/index.html'));h.wait_for_timeout(500);h.keyboard.press('Enter');h.wait_for_timeout(600)
     with h.expect_download() as d: h.evaluate('backup()')
     f=tempfile.mkdtemp()+'/b.json';d.value.save_as(f);old=h.evaluate("JSON.stringify(all('repair'))")
     g.click('[data-m="2"]');K.press('2');w(500);g.screenshot(path=tempfile.gettempdir()+'/srv_backup.png')
