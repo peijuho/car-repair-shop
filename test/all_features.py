@@ -93,6 +93,7 @@ with sync_playwright() as p:
     rep(2,'6','資料6 客戶購買價',[['OIL','3','200','650']],id='AAA-1111')
     menu(2,'5');F(a='AAA-1111',b='NEW-9');K.press('F2');w(150);K.press('y');w(250);K.press('Enter');w(100);ok('資料5 更新牌照號碼（帳款跟著走）',ev(f"D.repair.get('{R1}').plate")=='NEW-9' and ev(f"paidOf('AR','{R1}')")==600);home()
     menu(2,'4');F(paper=2,rate=5);K.press('F2');w(200);ok('資料4 系統參數設定',ev("cfg('paper')")==2);home();menu(0,'1');K.press('PageUp');w(100);K.press('F7');w(100);ok('中一刀紙張',g.locator('.paper.slip').count()==1);home()
+    menu(2,'4');F(paper=3);K.press('F2');w(200);menu(0,'1');K.press('PageUp');w(100);K.press('F7');w(100);ok('中二刀紙張（照畫面版面）',g.locator('.paper.zh2 .scr .st').count()==1 and '車 輛 維 修 資 料 建 檔' in g.inner_text('.paper.zh2'));home()
     menu(2,'1');K.press('Enter');w(300);ok('資料1 資料修護','所有資料正常' in top(),top());home()
     menu(2,'2')
     if SRV: K.press('Enter');w(600);ok('資料2 資料備份','備份完成' in top(),top())
