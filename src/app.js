@@ -36,10 +36,10 @@ function carPrint(t,d){const sp=x=>[...String(x||'')].join(' '),it=c=>D.item.get
 <table class="ot"><colgroup>${[5,13,14,20,11,7,8,9,13].map(w=>`<col style="width:${w}%">`).join('')}</colgroup><thead><tr><th>NO</th><th>零 件 代 號</th><th>適 用 車 種</th><th>名　　　稱</th><th>規　　格</th><th class="r">數量</th><th class="r">單價</th><th class="r">合計</th><th>備　　註</th></tr></thead><tbody>${rows}</tbody></table>
 ${note?`<div class="on">=========　${h(note)}　=========</div>`:''}
 <div class="of"><span>${h(foot)}</span><span>修護人：${h(tech)}</span><span>客戶簽收：<i></i></span><span>${tot}</span></div></div>`,ps())}
-function docPrint(t,d){if(hasLabor(t))return carPrint(t,d);const lab=hasLabor(t),slip=ps(),T={repair:'車輛維修單',est:'估價單',purch:'進貨單',ret:'進貨退出單',order:'訂貨單'}[t];const kv=(a,b,w)=>`<div class="${w?'w':''}">${a}：${h(b)}</div>`;
+function docPrint(t,d){if(hasLabor(t))return carPrint(t,d);const lab=hasLabor(t),slip=ps(),T={repair:'車輛維修單',est:'估價單',purch:'進貨單',ret:'進貨退出單',order:'採購訂單',quote:'廠商報價單',adj:'庫存調整單'}[t];const kv=(a,b,w)=>`<div class="${w?'w':''}">${a}：${h(b)}</div>`;
  const x=D.cust.get(d.plate)||{},v=D.vendor.get(d.vendor)||{};
  const head=lab?kv('單號',d.no)+kv('日期',rd(d.date))+kv('維修人',D.emp.get(d.tech)?.name||d.tech)+kv('車牌號碼',d.plate)+kv('車主',d.name)+kv('電話',d.tel)+kv('車種',d.model)+kv('公里數',d.km?nf(d.km):'')+kv('地址',d.addr,1)+kv('檢驗日',rd(d.insp))+(d.ins?kv('公司',comp(d.ins)?.name||d.ins)+kv('賠案號碼',d.claim):'')+(d.note?kv('備註',d.note,1):'')
-  :kv('單號',d.no)+kv('日期',rd(d.date))+kv(t=='order'?'預進日期':'訂單單號',t=='order'?rd(d.due):d.orderNo||'')+kv('廠商',`${d.vendor} ${v.name||''}`)+kv('電話',v.tel)+kv('廠商單號',d.ref||'')+(d.note?kv('備註',d.note,1):'');
+  :t=='adj'?kv('單號',d.no)+kv('日期',rd(d.date))+kv('調整原因',d.note||'',1):kv('單號',d.no)+kv('日期',rd(d.date))+(t=='quote'?kv('報價有效至',rd(d.until)):kv(t=='order'?'預進日期':'訂單單號',t=='order'?rd(d.due):d.orderNo||''))+kv('廠商',`${d.vendor} ${v.name||''}`)+kv('電話',v.tel)+kv('廠商單號',d.ref||'')+(d.note?kv('備註',d.note,1):'');
  const tb=tblHTML({cols:lab?[C('NO'),C('零件代號'),C('品名'),C('數量','n'),C('單價','n'),C('折數','n'),C('工資','n'),C('小計','n')]:[C('NO'),C('零件代號'),C('品名'),C('數量','n'),C('單價','n'),C('小計','n')],rows:d.lines.map((l,i)=>lab?[i+1,l.code,l.name,l.qty,l.price,l.disc===100?'':l.disc,l.labor,lineSub(t,l)]:[i+1,l.code,l.name,l.qty,l.price,lineSub(t,l)])});
  const paid=t=='repair'?paidOf('AR',d.no):0;
  preview(shopHead(T)+`<div class="kv">${head}</div>${tb}<div class="tot">${cfg('showTax')==1&&d.taxType!=3?`<span>合計 ${nf(d.sum)}</span><span>稅金 ${nf(d.tax)}</span>`:''}<span>總計 ${nf(d.grand)}</span>${t=='repair'?`<span>已付 ${nf(paid)}</span><span>未付 ${nf(d.grand-paid)}</span>`:''}</div>${lab?`<div>新臺幣 ${cn(d.grand)}</div><div class="note">${h(cfg(t=='est'?'estNote':'note'))}</div>`:''}<div class="sign"><div>${lab?'客戶簽名':'廠商簽名'} <span></span></div><div>經手人 <span></span></div></div>`,slip)}
@@ -69,25 +69,34 @@ const MS={
  model:{t:'車種建檔',f:[...simple('車種名稱'),{k:'maker',l:'廠牌'}],c:['code','name','maker']},
  feature:{t:'特徵建檔',f:simple('特徵'),c:['code','name'],tip:'例如車色、改裝、外觀特徵'},
  addr:{t:'地址片語建檔',f:simple('地址片語'),c:['code','name'],tip:'例如「臺北市中山區」，地址欄按 [F1] 可直接帶入'}};
-const USED={cust:[['repair','plate'],['est','plate']],vendor:[['purch','vendor'],['ret','vendor'],['order','vendor'],['repair','ins'],['est','ins'],['cust','cust']],insurer:[['repair','ins'],['est','ins']],emp:[['repair','tech'],['est','tech']]};
-function used(t,k){if(t=='item')return['repair','est','purch','ret','order'].some(x=>all(x).some(d=>d.lines.some(l=>l.code==k)))||all('bad').some(b=>b.item==k);
+const USED={cust:[['repair','plate'],['est','plate']],vendor:[['purch','vendor'],['ret','vendor'],['order','vendor'],['quote','vendor'],['repair','ins'],['est','ins'],['cust','cust']],insurer:[['repair','ins'],['est','ins']],emp:[['repair','tech'],['est','tech']]};
+function used(t,k){if(t=='item')return['repair','est','purch','ret','order','quote','adj'].some(x=>all(x).some(d=>d.lines.some(l=>l.code==k)))||all('bad').some(b=>b.item==k);
  const pre={cust:'P:',insurer:'I:',vendor:'V:'}[t];return(USED[t]||[]).some(([x,f])=>all(x).some(d=>d[f]==k))||!!pre&&all('pay').some(p=>p.party==pre+k)}
+/* 暫存未存檔的修改：翻上下頁、查詢、離開都不用先存檔；回到同一筆（或再開這個畫面）會自動帶回。
+   存在資料庫的 draft 表，關掉程式也不會不見。[F2] 存檔或 [F4] 放棄修改後才清掉。 */
+const dKey=(scr,k)=>scr+'|'+(k??'*新增*');
+const grab=g=>Object.fromEntries([...g.querySelectorAll('.grid [data-k]')].map(e=>[e.dataset.k,e.value]));
+const putBack=(g,f)=>{for(const[k,v]of Object.entries(f)){const e=g.querySelector(`.grid [data-k="${k}"]`);if(e)e.value=v}};
+const DRAFT_TIP='這筆有上次尚未存檔的修改，已自動帶回。[F2] 存檔，[F4] 放棄修改';
 function master(t,init){return new Promise(ok=>{const M=MS[t],key=TB[t];let cur=null,saved=null;
- const L=open(`<div class="frm"><div class="ftitle">【 ${[...M.t].join(' ')} 】</div><div class="grid ${M.cols==3?'':'two'}">${M.f.map(fHTML).join('')}</div><div class="fkeys">${[['F1','查詢'],['F2','存檔'],['F5','刪除'],['End','新增'],['F7','列印'],['F10','重點輸入'],['','',],['Escape','退出']].map(([k,t])=>k?`<button type="button" tabindex="-1" data-key="${k}">[${k.replace('Escape','Esc')}]<b>${t}</b></button>`:'<span></span>').join('')}</div></div><div style="flex:1"></div><div class="hint"></div>`);
+ const L=open(`<div class="frm"><div class="ftitle">【 ${[...M.t].join(' ')} 】</div><div class="grid ${M.cols==3?'':'two'}">${M.f.map(fHTML).join('')}</div><div class="fkeys">${[['F1','查詢'],['F2','存檔'],['F5','刪除'],['End','新增'],['F7','列印'],['F10','重點輸入'],['F4','放棄修改'],['Escape','退出']].map(([k,t])=>k?`<button type="button" tabindex="-1" data-key="${k}">[${k.replace('Escape','Esc')}]<b>${t}</b></button>`:'<span></span>').join('')}</div></div><div style="flex:1"></div><div class="hint"></div>`);
  const g=L.el,tip=()=>{const f=M.f.find(x=>x?.k&&x.k==focusK());hint(L,f?.h||M.tip||'按 [Enter] 可至下一欄；▼ 或 [F1] 查詢；日期輸入如 1151216')};let dirty=false;g.addEventListener('focusin',()=>tip());
- const load=(r,isNew)=>{cur=isNew?null:r;setF(g,M.f,r);if(M.out)for(const[k,v]of Object.entries(cur?M.out(r):Object.fromEntries(M.f.filter(x=>x?.out).map(x=>[x.k,'']))))$(`[data-o="${k}"]`,g).textContent=v;dirty=false;tip()};
- const fresh=(p={})=>{load({...(M.auto?{no:nextNo(t,M.auto,today()),date:today()}:{}),...p},true);const e=$(`[data-k="${M.auto?'date':key}"]`,g);e.focus();e.select()};
- const keep=async()=>!dirty||await ask('資料尚未存檔，要放棄修改嗎？');
+ const scr='m:'+t,dk=()=>dKey(scr,cur?.[key]),snapOf=()=>JSON.stringify(grab(g));let snap='';
+ const load=(r,isNew,noDraft)=>{cur=isNew?null:r;setF(g,M.f,r);if(M.out)for(const[k,v]of Object.entries(cur?M.out(r):Object.fromEntries(M.f.filter(x=>x?.out).map(x=>[x.k,'']))))$(`[data-o="${k}"]`,g).textContent=v;dirty=false;tip();snap=snapOf();
+  const dr=!noDraft&&D.draft.get(dk());if(dr){putBack(g,dr.f);names(g,M.f);dirty=true;hint(L,DRAFT_TIP,1)}};
+ const fresh=(p={})=>{load({...(M.auto?{no:nextNo(t,M.auto,today()),date:today()}:{}),...p},true,Object.keys(p).length>0);const e=$(`[data-k="${M.auto?'date':key}"]`,g);e.focus();e.select()};
+ const keep=async()=>{if(dirty){if(snapOf()==snap){if(D.draft.has(dk()))await commit([['del','draft',dk()]])}else{await commit([['put','draft',{k:dk(),f:grab(g),at:Date.now()}]]);hint(L,'剛才的修改尚未存檔，已暫存；回到那一筆會自動帶回')}dirty=false}return true};
  g.addEventListener('input',()=>dirty=true);
  g.addEventListener('change',async e=>{const k=e.target.dataset.k;dirty=true;if(k==key){const v=code(e.target.value),r=t=='cust'?findPlate(v):D[t].get(v);if(r&&r!==cur){load(r)}else if(!r&&cur){cur=null;hint(L,`新代號 ${v}：按 [F2] 會另存成一筆新資料`)}}if(k=='mcode'){const m=D.model.get(code(e.target.value));if(m)$('[data-k="model"]',g).value=m.name}names(g,M.f)});
  g.addEventListener('click',e=>{const b=e.target.closest('[data-look]');if(b)look(g,M.f,b.dataset.look)});
  const mv=async n=>{if(!await keep())return;const a=all(t);if(!a.length)return hint(L,'目前沒有資料',1);const k=cur?cur[key]:null;let i=k?a.findIndex(r=>r[key]==k)+n:n>0?0:a.length-1;if(i<0||i>=a.length)return hint(L,n<0?'已是第一筆':'已是最後一筆',1);load(a[i])};
  L.keys={F1:async()=>{if(focusK()!=key&&await look(g,M.f,focusK()))return;if(!await keep())return;const r=await pick(`查詢：${M.t}`,M.c.map(k=>{const f=M.f.find(x=>x?.k==k);return[f.l,r=>show(f,r[k]),f.t=='num']}),all(t));if(r)load(r)},
   F2:async()=>{const r={...cur,...getF(g,M.f)};for(const f of M.f)if(f?.must&&!D[f.look].has(r[f.k])){bad($(`[data-k="${f.k}"]`,g));throw Error(`${f.l}「${r[f.k]}」尚未建檔`)}
-   await commit([['put',t,r]]);saved=r;load(D[t].get(r[key]));hint(L,`已存檔：${r[key]} ${r.name||''}`)},
-  F5:async()=>{if(!cur)return hint(L,'請先查詢要刪除的資料',1);if(used(t,cur[key]))throw Error(`「${cur[key]}」已有單據或帳款使用，不可刪除`);if(await ask(`確定刪除「${cur[key]} ${cur.name||''}」？刪除後無法復原。`)){await commit([['del',t,cur[key]]]);fresh();hint(L,'已刪除')}},
+   const old=dk();await commit([['put',t,r],...[old,dKey(scr,r[key])].filter((x,i,a)=>D.draft.has(x)&&a.indexOf(x)==i).map(x=>['del','draft',x])]);saved=r;load(D[t].get(r[key]),false,1);hint(L,`已存檔：${r[key]} ${r.name||''}`)},
+  F4:async()=>{if(!dirty&&!D.draft.has(dk()))return hint(L,'沒有尚未存檔的修改');if(!await ask('要放棄尚未存檔的修改嗎？'))return;if(D.draft.has(dk()))await commit([['del','draft',dk()]]);cur?load(cur,false,1):fresh();hint(L,'已放棄修改')},
+  F5:async()=>{if(!cur)return hint(L,'請先查詢要刪除的資料',1);if(used(t,cur[key]))throw Error(`「${cur[key]}」已有單據或帳款使用，不可刪除`);if(await ask(`確定刪除「${cur[key]} ${cur.name||''}」？刪除後無法復原。`)){await commit([['del',t,cur[key]],...(D.draft.has(dk())?[['del','draft',dk()]]:[])]);fresh();hint(L,'已刪除')}},
   F7:()=>M.ana?runReport(CATREP):M.cols==3&&cur?preview(shopLine()+cardHTML(M.t,M.f,f=>f.out?M.out(cur)[f.k]??'':fieldText(f,cur)),ps()):preview(shopHead(M.t.replace('建檔','')+'一覽表')+tblHTML({cols:M.c.map(k=>{const f=M.f.find(x=>x?.k==k);return C(f.l,f.t=='num'?'n':'')}),rows:all(t).map(r=>M.c.map(k=>show(M.f.find(x=>x?.k==k),r[k])))}),'land'),
-  F10:()=>hint(L,'重點輸入功能尚未設定'),End:async()=>{if(await keep())fresh()},PageUp:()=>mv(-1),PageDown:()=>mv(1),Escape:async()=>{if(await keep()){L.close();ok(saved)}}};
+  F10:()=>hint(L,'重點輸入功能尚未設定'),End:async()=>{if(await keep())fresh()},PageUp:()=>mv(-1),PageDown:()=>mv(1),Escape:async()=>{await keep();L.close();ok(saved)}};
  init?.[key]&&D[t].has(init[key])?load(D[t].get(init[key])):fresh(init)})}
 /* ---------- 單據（維修、估價、進貨、退出、訂貨） ---------- */
 const taxF={k:'taxType',l:'稅　　別',t:'num',w:2,n:'(1.稅內含2.稅外加)'};
@@ -95,45 +104,57 @@ const carF=t=>[{k:'no',l:'單　　號',t:'code',key:1},{k:'tech',l:'維 修 人
  {k:'plate',l:'車牌號碼',t:'code',look:'cust',pair:'name',pl:'車主姓名',req:1},{k:'insp',l:'檢 驗 日',t:'date'},taxF,{k:'model',l:'車種名稱',look:'model',by:'name'},{k:'date',l:'日　　期',t:'date',req:1},{k:'km',l:'公 里 數',t:'num',min:0},
  {k:'tel',l:'電話號碼'},{k:'addr',l:'地　　址',s2:1},{k:'ins',l:'公司代號',t:'code',look:'comp',nm:1,w:6},{k:'note',l:'備　　註'},{k:'claim',l:'賠案號碼',t:'code'},{k:'sum',l:'合　　計',out:1},{k:'tax',l:'稅　　金',out:1},{k:'grand',l:'總　　計',out:1},
  null,...(t=='repair'?[{k:'paid',l:'已 付 款',out:1},{k:'unpaid',l:'未 付 款',out:1}]:[])];
-const venF=t=>[{k:'no',l:'單　　號',t:'code',key:1},{k:'date',l:'日　　期',t:'date',req:1},taxF,{k:'vendor',l:'廠商代號',t:'code',look:'vendor',nm:1,req:1,must:1,w:7},t=='order'?{k:'due',l:'預進日期',t:'date'}:{k:'ref',l:'廠商單號'},t=='purch'?{k:'orderNo',l:'訂單單號',t:'code',look:'order'}:t=='order'?{k:'closed',l:'結　　案',t:'code',w:2,n:'Y＝不再等候進貨'}:null,{k:'note',l:'備　　註',s2:1},null,{k:'sum',l:'合　　計',out:1},{k:'tax',l:'稅　　金',out:1},{k:'grand',l:'總　　計',out:1},...(t=='purch'?[null,{k:'paid',l:'已 付 款',out:1},{k:'unpaid',l:'未 付 款',out:1}]:[])];
-const DC={repair:{t:'車輛維修資料建檔',p:'',d:'維修單'},est:{t:'估價單資料建檔',p:'E',d:'估價單'},purch:{t:'進貨資料建檔',p:'P',d:'進貨單'},ret:{t:'進貨退出資料建檔',p:'T',d:'退出單'},order:{t:'訂貨資料建檔',p:'O',d:'訂貨單'}};
+const venF=t=>[{k:'no',l:'單　　號',t:'code',key:1},{k:'date',l:'日　　期',t:'date',req:1},taxF,{k:'vendor',l:'廠商代號',t:'code',look:'vendor',nm:1,req:1,must:1,w:7},t=='order'?{k:'due',l:'預進日期',t:'date'}:t=='quote'?{k:'until',l:'報價有效至',t:'date'}:{k:'ref',l:'廠商單號'},t=='purch'?{k:'orderNo',l:'訂單單號',t:'code',look:'order'}:t=='order'?{k:'closed',l:'結　　案',t:'code',w:2,n:'Y＝不再等候進貨'}:null,{k:'note',l:'備　　註',s2:1},null,{k:'sum',l:'合　　計',out:1},{k:'tax',l:'稅　　金',out:1},{k:'grand',l:'總　　計',out:1},...(t=='purch'?[null,{k:'paid',l:'已 付 款',out:1},{k:'unpaid',l:'未 付 款',out:1}]:[])];
+const DC={repair:{t:'車輛維修資料建檔',p:'',d:'維修單'},est:{t:'車輛估價資料建檔',p:'E',d:'估價單'},purch:{t:'進貨資料建檔',p:'P',d:'進貨單'},ret:{t:'進貨退出資料建檔',p:'T',d:'退出單'},order:{t:'採購訂單資料建檔',p:'O',d:'採購訂單'},quote:{t:'廠商報價資料建檔',p:'Q',d:'報價單'},adj:{t:'調整庫存資料建檔',p:'A',d:'調整單'}};
+/* 調整庫存：調整量正數＝增加、負數＝減少 */
+const adjF=()=>[{k:'no',l:'單　　號',t:'code',key:1},{k:'date',l:'日　　期',t:'date',req:1},{k:'note',l:'調整原因',s2:1},null,{k:'sum',l:'調整金額',out:1}];
 for(const t of ['est','repair'])LC[t]=[['單號',r=>r.no],['日期',r=>rd(r.date)],['車牌',r=>r.plate],['車主',r=>r.name],['車種',r=>r.model],['總計',r=>r.grand,1],['項目',r=>r.lines.map(l=>l.name).join('、').slice(0,40)]];
-for(const t of ['purch','ret','order'])LC[t]=[['單號',r=>r.no],['日期',r=>rd(r.date)],['廠商',r=>D.vendor.get(r.vendor)?.name||r.vendor],['總計',r=>r.grand,1],['項目',r=>r.lines.map(l=>l.name).join('、').slice(0,40)]];
-Object.assign(LT,{repair:'維修單',est:'估價單',purch:'進貨單',ret:'退出單',order:'訂貨單'});
+for(const t of ['purch','ret','order','quote'])LC[t]=[['單號',r=>r.no],['日期',r=>rd(r.date)],['廠商',r=>D.vendor.get(r.vendor)?.name||r.vendor],['總計',r=>r.grand,1],['項目',r=>r.lines.map(l=>l.name).join('、').slice(0,40)]];
+LC.adj=[['單號',r=>r.no],['日期',r=>rd(r.date)],['原因',r=>r.note||''],['項目',r=>r.lines.map(l=>`${l.name} ${N(l.qty)>0?'+':''}${l.qty}`).join('、').slice(0,40)]];
+Object.assign(LT,{repair:'維修單',est:'估價單',purch:'進貨單',ret:'退出單',order:'採購訂單',quote:'報價單',adj:'調整單'});
 const recv=()=>memo('recv',()=>{const m=new Map();for(const p of D.purch.values())if(p.orderNo)for(const l of p.lines){const k=p.orderNo+'|'+(l.code||l.name);m.set(k,(m.get(k)||0)+N(l.qty))}return m});
 function remain(o){const g=new Map();for(const l of o.lines){const k=l.code||l.name;g.has(k)?g.get(k).qty+=N(l.qty):g.set(k,{...l,qty:N(l.qty)})}return[...g].map(([k,l])=>({...l,ord:l.qty,got:recv().get(o.no+'|'+k)||0})).map(l=>({...l,qty:l.ord-l.got})).filter(l=>l.qty>0)}
-function docScreen(t,init){return new Promise(ok=>{const K=DC[t],lab=hasLabor(t),F=lab?carF(t):venF(t);let cur=null,lines=[],dirty=false;
- const cols=lab?[['code','零件代號',9],['name','品　　名',18],['qty','數量',4],['price','單價',6],['disc','折數',4],['labor','工資',6]]:[['code','零件代號',10],['name','品　　名',24],['qty','數量',5],['price','單價',7]];
- const L=open(`<div class="h">【 ${K.t} 】</div><div class="grid">${F.map(fHTML).join('')}</div><div class="lines"><table><thead><tr><th>NO</th>${cols.map(c=>`<th style="width:${c[2]}em;min-width:${Math.min(c[2],12)}em">${c[1]}</th>`).join('')}<th>小　計</th><th></th></tr></thead><tbody></tbody></table></div><div class="info">${lab?'<span>前購日: <b data-i1></b></span><span>價: <b data-i2></b></span><span>量: <b data-i3></b></span>':'<span>上次進價: <b data-i2></b></span>'}<span>車種: <b data-i4></b></span><span>庫存量: <b data-i5></b></span></div>
- <div class="keys">${t=='repair'?`${btn('F1','查詢')}${btn('F2','存檔')}${btn('F5','刪出貨單')}${btn('F7','列印')}${btn('Escape','退出')}${btn('End','新增')}${btn('F10','現金結帳')}<i class="br"></i>${btn('F6','新增客戶車輛資料')}<button type="button" tabindex="-1" data-key="Ctrl+PageUp">[Ctrl]+[Page-Up]車牌號碼固定,找上一張維修單</button></div><div class="keys" hidden>`:''}${btn('F1','查詢')}${btn('F2','存檔')}${btn('F5','刪除單據')}${lab?btn('F6','客戶車輛資料'):btn('F6','新增商品')}${btn('F7','列印')}${btn('F8','刪除此列')}${t=='est'?btn('F9','轉維修單'):''}${t=='repair'?btn('F10','現金結帳'):t=='purch'?btn('F10','現金付款'):''}${btn('End','新增')}${btn('PageUp','上一單')}${btn('PageDown','下一單')}${t=='repair'?`<button type="button" tabindex="-1" data-key="Ctrl+PageUp">[Alt+PgUp]同車牌上一張</button>`:''}${btn('Escape','退出')}</div><div class="hint"></div>`);
+function docScreen(t,init,kind){return new Promise(ok=>{const K=DC[t],lab=hasLabor(t),aj=t=='adj';let cur=null,lines=[],dirty=false;
+ if(t=='repair'&&!kind){const r=typeof init=='string'?D.repair.get(init):init;kind=r?kindOf(r):'P'}
+ const kf=d=>t!='repair'||kindOf(d)==kind;
+ /* 三個入口畫面相同（照原系統）。公司行號：公司代號查客戶廠商、新單必填；保險公司：查保險公司、新單必填。上下頁只翻同一類的單 */
+ const F=aj?adjF():lab?carF(t).map(f=>t=='repair'&&f?.k=='ins'&&kind!='P'?{...f,look:kind=='I'?'insurer':'vendor'}:f):venF(t);
+ const cols=lab?[['code','零件代號',9],['name','品　　名',18],['qty','數量',4],['price','單價',6],['disc','折數',4],['labor','工資',6]]:[['code','零件代號',10],['name','品　　名',24],['qty',aj?'調整量(+/-)':'數量',5],['price',aj?'單位成本':t=='quote'?'報價':'單價',7]];
+ const L=open(`<div class="h">【 ${t=='repair'?KIND[kind].t:K.t} 】</div><div class="grid">${F.map(fHTML).join('')}</div><div class="lines"><table><thead><tr><th>NO</th>${cols.map(c=>`<th style="width:${c[2]}em;min-width:${Math.min(c[2],12)}em">${c[1]}</th>`).join('')}<th>小　計</th><th></th></tr></thead><tbody></tbody></table></div><div class="info">${lab?'<span>前購日: <b data-i1></b></span><span>價: <b data-i2></b></span><span>量: <b data-i3></b></span>':'<span>上次進價: <b data-i2></b></span>'}<span>車種: <b data-i4></b></span><span>庫存量: <b data-i5></b></span></div>
+ <div class="keys">${t=='repair'?`${btn('F1','查詢')}${btn('F2','存檔')}${btn('F5','刪出貨單')}${btn('F7','列印')}${btn('Escape','退出')}${btn('End','新增')}${btn('F10','現金結帳')}<i class="br"></i>${btn('F6','新增客戶車輛資料')}<button type="button" tabindex="-1" data-key="Ctrl+PageUp">[Ctrl]+[Page-Up]車牌號碼固定,找上一張維修單</button></div><div class="keys" hidden>`:''}${btn('F1','查詢')}${btn('F2','存檔')}${btn('F4','放棄修改')}${btn('F5','刪除單據')}${lab?btn('F6','客戶車輛資料'):btn('F6','新增商品')}${btn('F7','列印')}${btn('F8','刪除此列')}${t=='est'?btn('F9','轉維修單'):''}${t=='repair'?btn('F10','現金結帳'):t=='purch'?btn('F10','現金付款'):''}${btn('End','新增')}${btn('PageUp','上一單')}${btn('PageDown','下一單')}${t=='repair'?`<button type="button" tabindex="-1" data-key="Ctrl+PageUp">[Alt+PgUp]同車牌上一張</button>`:''}${btn('Escape','退出')}</div><div class="hint"></div>`);
  const g=L.el,tb=$('tbody',g),q=k=>$(`[data-k="${k}"]`,g),out=(k,v)=>{const e=$(`[data-o="${k}"]`,g);if(e)e.textContent=N(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})};
  const tip=()=>hint(L,'電腦自動編號日期+流水號，按[Enter]可至下一位置；按PgUp或PgDn查上或下一單號');
  const blank=()=>({code:'',name:'',qty:'',price:'',disc:'',labor:''}),empty=l=>!l.code&&!l.name;
  const fv=(c,v)=>c=='qty'||c=='price'?f1(v):c=='labor'&&!N(v)?'':v??'';
  const rowH=(l,i)=>`<tr><td>${String(i+1).padStart(2,'0')}</td>${cols.map(c=>`<td><input data-i="${i}" data-c="${c[0]}" aria-label="第${i+1}列${c[1]}" class="${['code','name'].includes(c[0])?(c[0]=='code'?'up':''):'num'}" autocomplete="off" value="${h(fv(c[0],l[c[0]]))}"></td>`).join('')}<td class="sub">${empty(l)?'':f1(lineSub(t,l))}</td><td><button type="button" tabindex="-1" data-del="${i}" aria-label="刪除第${i+1}列">✕</button></td></tr>`;
  const draw=()=>{while(lines.length<8||!empty(lines.at(-1)))lines.push(blank());tb.innerHTML=lines.map(rowH).join('');calc()};
- const calc=()=>{const x=totals(t,lines.filter(l=>!empty(l)),N(q('taxType').value)||1,cur?.rate),pd=cur?paidOf(t=='repair'?'AR':'AP',cur.no):0;out('sum',x.sum);out('tax',x.tax);out('grand',x.grand);out('paid',pd);out('unpaid',x.grand-pd)};
+ const calc=()=>{const x=totals(t,lines.filter(l=>!empty(l)),N(q('taxType')?.value)||1,cur?.rate),pd=cur?paidOf(t=='repair'?'AR':'AP',cur.no):0;out('sum',x.sum);out('tax',x.tax);out('grand',x.grand);out('paid',pd);out('unpaid',x.grand-pd)};
  const rowUp=i=>{const r=tb.rows[i],l=lines[i];for(const c of cols){const e=$(`[data-c="${c[0]}"]`,r);const v=String(fv(c[0],l[c[0]]));if(e.value!=v){e.value=v;e._dirty=false}}$('.sub',r).textContent=empty(l)?'':f1(lineSub(t,l));if(i==lines.length-1&&!empty(l)){lines.push(blank());tb.insertAdjacentHTML('beforeend',rowH(lines.at(-1),i+1))}calc();dirty=true};
  const info=i=>{const l=lines[i]||{},it=D.item.get(l.code),S=(k,v)=>{const e=$(`[data-${k}]`,g);if(e)e.textContent=v??''};S('i4',it?.model);S('i5',it?nf(stock().get(l.code)):'');
   if(lab){const pl=findPlate(q('plate').value)?.plate;let m=null;if(pl&&(l.code||l.name))for(const d of D.repair.values())if(d.plate==pl&&d.no!=cur?.no){const x=d.lines.find(z=>l.code?z.code==l.code:z.name==l.name);if(x&&(!m||d.date>m.d))m={d:d.date,x}}S('i1',rd(m?.d));S('i2',m?nf(m.x.price):'');S('i3',m?nf(m.x.qty):'')}else S('i2',it?nf(it.cost):'')};
  const useItem=(i,it)=>{lines[i]={...lines[i],code:it.code,name:it.name,qty:lines[i].qty||1,price:(lab?it.price:it.cost)??'',...(lab?{disc:100,labor:it.labor||''}:{}),cost:undefined};rowUp(i);info(i)};
- const load=(r,isNew)=>{cur=isNew?null:r;lines=structuredClone(r.lines||[]);setF(g,F,r);draw();dirty=false;info(-1);tip()};
- const fresh=(p={})=>{const d=today();load({no:nextNo(t,K.p,d),date:d,taxType:cfg(lab?'tax':'ptax'),...p},true);dirty=!!p.lines;const e=q(lab?'plate':'vendor');e.focus();e.select()};
- const keep=async()=>!dirty||await ask('單據尚未存檔，要放棄修改嗎？');
- const useCar=c=>{for(const k of ['plate','name','model','addr'])q(k).value=c[k]??'';q('tel').value=c.tel||c.ctel||'';q('insp').value=rd(c.insp);if(c.cust&&!q('ins').value)q('ins').value=c.cust;names(g,F);dirty=true;hint(L,`${c.plate} ${c.name||''}　上次公里數 ${c.km?nf(c.km):'無'}${c.note?'　備註：'+c.note:''}`)};
- async function save(){const r={...getF(g,F)};if(![1,2,3].includes(r.taxType)){bad(q('taxType'));throw Error('稅別請輸入 1、2 或 3')}
+ let lastD=null;/* 補登舊單：新增時沿用上一張的日期 */
+ const scr=t+(kind?':'+kind:''),dk=()=>dKey(scr,cur?.no),snapOf=()=>JSON.stringify([grab(g),lines.filter(l=>!empty(l))]);let snap='';
+ const load=(r,isNew,noDraft)=>{cur=isNew?null:r;lines=structuredClone(r.lines||[]);setF(g,F,r);draw();dirty=false;info(-1);tip();snap=snapOf();
+  const dr=!noDraft&&D.draft.get(dk());if(dr){const no=q('no').value;putBack(g,dr.f);if(isNew)q('no').value=no;lines=structuredClone(dr.lines);draw();names(g,F);dirty=true;hint(L,DRAFT_TIP,1)}};
+ const fresh=(p={})=>{const d=lastD||today();load({no:nextNo(t,K.p,d),date:d,taxType:cfg(lab?'tax':'ptax'),...p},true,Object.keys(p).length>0);dirty=!!p.lines;const e=aj?$('[data-i="0"][data-c="code"]',g):q(lab?'plate':'vendor');e.focus();e.select()};
+ const keep=async()=>{if(dirty){if(snapOf()==snap){if(D.draft.has(dk()))await commit([['del','draft',dk()]])}else{await commit([['put','draft',{k:dk(),f:grab(g),lines:lines.filter(l=>!empty(l)),at:Date.now()}]]);hint(L,'剛才那張的修改尚未存檔，已暫存；回到那一張會自動帶回')}dirty=false}return true};
+ const useCar=c=>{for(const k of ['plate','name','model','addr'])q(k).value=c[k]??'';q('tel').value=c.tel||c.ctel||'';q('insp').value=rd(c.insp);const ie=q('ins'),iv=kind=='I'?c.ins:c.cust;if(ie&&iv&&!ie.value&&(kind=='I'?D.insurer.has(iv):kind=='V'?D.vendor.has(iv):1))ie.value=iv;names(g,F);dirty=true;hint(L,`${c.plate} ${c.name||''}　上次公里數 ${c.km?nf(c.km):'無'}${c.note?'　備註：'+c.note:''}`)};
+ async function save(){const r={...getF(g,F)};if(aj)r.taxType=1;else if(![1,2,3].includes(r.taxType)){bad(q('taxType'));throw Error('稅別請輸入 1、2 或 3')}
+  if(t=='repair'&&!cur){if(kind=='V'&&!D.vendor.has(r.ins)){bad(q('ins'));throw Error(`公司行號車輛維修：公司代號「${r.ins||''}」要是客戶廠商資料裡的公司，請按 [F1] 查詢`)}if(kind=='I'&&!D.insurer.has(r.ins)){bad(q('ins'));throw Error(`保險公司車輛維修：公司代號「${r.ins||''}」要是保險公司資料裡的公司，請按 [F1] 查詢`)}}
   const ls=lines.filter(l=>!empty(l)).map(l=>{const x={...l,qty:N(l.qty),price:N(l.price)};if(lab){x.disc=l.disc===''||l.disc==null?100:N(l.disc);x.labor=N(l.labor)}else{delete x.disc;delete x.labor}return x});if(!ls.length)throw Error('請至少輸入一列品名');
   const i0=lines.findIndex(l=>!empty(l)&&!l.name);if(i0>=0)throw Error(`第 ${i0+1} 列沒有品名`);
   const ops=[],nw=[...new Set(ls.filter(l=>l.code&&!D.item.has(l.code)).map(l=>l.code))];
   if(nw.length){if(!await ask(`零件代號 ${nw.join('、')} 尚未建檔，要自動建立商品資料嗎？`))throw Error('尚未存檔。請改選已建檔的零件，或清空代號只留品名。');for(const c of nw){const l=ls.find(x=>x.code==c);ops.push(['put','item',{code:c,name:l.name,cost:lab?0:l.price,price:lab?l.price:0,safe:0,open:0}])}}
-  if(r.ins&&!comp(r.ins)){bad(q('ins'));throw Error(`公司代號「${r.ins}」尚未在客戶廠商或保險公司資料建檔`)}if(r.tech&&!D.emp.has(r.tech)){bad(q('tech'));throw Error(`維修人「${r.tech}」尚未在員工資料建檔`)}if(!lab&&!D.vendor.has(r.vendor)){bad(q('vendor'));throw Error(`廠商「${r.vendor}」尚未建檔`)}
+  if(r.ins&&!comp(r.ins)){bad(q('ins'));throw Error(`公司代號「${r.ins}」尚未在客戶廠商或保險公司資料建檔`)}if(r.tech&&!D.emp.has(r.tech)){bad(q('tech'));throw Error(`維修人「${r.tech}」尚未在員工資料建檔`)}if(!lab&&!aj&&!D.vendor.has(r.vendor)){bad(q('vendor'));throw Error(`廠商「${r.vendor}」尚未建檔`)}
   const no=cur?cur.no:(!r.no||D[t].has(r.no)||r.no==nextNo(t,K.p,today())||!/^[A-Z]?\d{6,7}-\d+$/.test(r.no))?nextNo(t,K.p,r.date):r.no;
   if(lab){for(const l of ls)l.cost=l.cost??N(D.item.get(l.code)?.cost);const c=findPlate(r.plate);if(c)r.plate=c.plate;
    const b=c?{...c}:{plate:r.plate,name:r.name,tel:r.tel,addr:r.addr,model:r.model};if(t=='repair'&&(!c||![...D.repair.values()].some(d=>d.plate==r.plate&&d.no!=no&&d.date>r.date))){if(r.km)b.km=r.km;if(r.insp)b.insp=r.insp}ops.push(['put','cust',b])}
   if(t=='purch')for(const l of ls){const it=D.item.get(l.code);if(it&&l.price>0&&![...D.purch.values()].some(d=>d.no!=no&&d.date>r.date&&d.lines.some(x=>x.code==l.code)))ops.push(['put','item',{...it,cost:l.price}])}
-  const rate=cur?.rate??cfg('rate'),d={...cur,...r,no,rate,lines:ls,...totals(t,ls,r.taxType,rate)};ops.push(['put',t,d]);await commit(ops);load(D[t].get(no));hint(L,`${K.d} ${no} 已存檔，總計 ${nf(d.grand)} 元`);return D[t].get(no)}
+  const rate=cur?.rate??cfg('rate'),d={...cur,...r,no,rate,lines:ls,...totals(t,ls,r.taxType,rate)};ops.push(['put',t,d]);for(const x of new Set([dk(),dKey(scr,no)]))if(D.draft.has(x))ops.push(['del','draft',x]);await commit(ops);if(!cur)lastD=r.date;load(D[t].get(no),false,1);hint(L,`${K.d} ${no} 已存檔，總計 ${nf(d.grand)} 元`);return D[t].get(no)}
  const ensure=async()=>cur&&!dirty?cur:save();
- const go=async f=>{if(!await keep())return;const a=all(t).slice().sort(by(d=>d.date+d.no)).filter(f.filter||(()=>true));const i=cur?a.findIndex(d=>d.no==cur.no):-1;const r=f.n<0?(cur?a[i-1]:a.at(-1)):(cur?a[i+1]:null);r?load(r):hint(L,f.n<0?'前面沒有單據了':'已是最後一張',1)};
+ const go=async f=>{if(!await keep())return;const a=all(t).slice().sort(by(d=>d.date+d.no)).filter(f.all?()=>true:kf).filter(f.filter||(()=>true));const i=cur?a.findIndex(d=>d.no==cur.no):-1,nk=(pDate(q('date')?.value)||today())+q('no').value;/* 新單：照它的日期與單號找前後一張 */
+  const r=cur?a[i+f.n]:f.n<0?a.filter(d=>d.date+d.no<nk).at(-1):a.find(d=>d.date+d.no>nk);r?load(r):hint(L,f.n<0?'前面沒有單據了':'已是最後一張',1)};
  g.addEventListener('input',e=>{dirty=true});g.addEventListener('focusin',e=>{if(e.target.dataset.i)info(+e.target.dataset.i)});
  g.addEventListener('change',e=>{const el=e.target,k=el.dataset.k,c=el.dataset.c;dirty=true;
   if(c){const i=+el.dataset.i,l=lines[i];if(c=='code'){const v=code(el.value);l.code=v;const it=D.item.get(v);if(it)useItem(i,it);else{rowUp(i);if(pressing!='F1'&&v&&all('item').some(x=>(x.code+x.name.toUpperCase()).includes(v)))pick('查詢：庫存商品',lookCols('item'),all('item'),v).then(r=>{if(r){useItem(i,r);const z=$(`[data-i="${i}"][data-c="qty"]`,g);z.focus();z.select()}});else if(v)hint(L,`代號 ${v} 尚未建檔，存檔時可自動建立`)}}
@@ -154,15 +175,16 @@ function docScreen(t,init){return new Promise(ok=>{const K=DC[t],lab=hasLabor(t)
   if(x.k=='品名'){Object.assign(l,{code:'',name:x.r.name,qty:l.qty||1});delete l.cost;if(lab&&l.disc==='')l.disc=100;rowUp(i)}else useItem(i,x.r);
   const z=$(`[data-i="${i}"][data-c="${x.k=='品名'&&lab?'labor':'qty'}"]`,g);z.focus();z.select()};
  L.keys={F1:async()=>{const a=document.activeElement,c=a?.dataset?.c;if(c){const i=+a.dataset.i;await pickLine(i);return}
-   if(focusK()!='no'&&await look(g,F,focusK()))return;if(!await keep())return;const r=await pick(`查詢：${K.d}`,LC[t],all(t).slice().sort(by(d=>d.date+d.no)).reverse());if(r)load(r)},
-  F2:save,F5:async()=>{if(!cur)return hint(L,'這張單據尚未存檔',1);if(all('pay').some(p=>p.ref==cur.no))throw Error('這張單據已有收付款紀錄。請先到「帳款處理」的現金收付款刪除該筆紀錄。');if(t=='order'&&all('purch').some(p=>p.orderNo==cur.no))throw Error('這張訂單已有進貨，不可刪除。若不再進貨，請在「結案」輸入 Y。');if(await ask(`確定刪除${K.d} ${cur.no}？刪除後無法復原。`)){await commit([['del',t,cur.no]]);fresh();hint(L,'單據已刪除')}},
+   if(focusK()!='no'&&await look(g,F,focusK()))return;if(!await keep())return;const r=await pick(`查詢：${t=='repair'?KIND[kind].n+'車輛':''}${K.d}`,LC[t],all(t).filter(kf).sort(by(d=>d.date+d.no)).reverse());if(r)load(r)},
+  F2:save,F5:async()=>{if(!cur)return hint(L,'這張單據尚未存檔',1);if(all('pay').some(p=>p.ref==cur.no))throw Error('這張單據已有收付款紀錄。請先到「帳款處理」的現金收付款刪除該筆紀錄。');if(t=='order'&&all('purch').some(p=>p.orderNo==cur.no))throw Error('這張訂單已有進貨，不可刪除。若不再進貨，請在「結案」輸入 Y。');if(await ask(`確定刪除${K.d} ${cur.no}？刪除後無法復原。`)){await commit([['del',t,cur.no],...(D.draft.has(dk())?[['del','draft',dk()]]:[])]);fresh();hint(L,'單據已刪除')}},
+  F4:async()=>{if(!dirty&&!D.draft.has(dk()))return hint(L,'沒有尚未存檔的修改');if(!await ask('要放棄這張尚未存檔的修改嗎？'))return;if(D.draft.has(dk()))await commit([['del','draft',dk()]]);cur?load(cur,false,1):fresh();hint(L,'已放棄修改')},
   F6:async()=>{if(lab){const p=code(q('plate').value),r=await master('cust',findPlate(p)||{plate:p,name:q('name').value,tel:q('tel').value});if(r)useCar(r)}else await master('item')},
   F7:async()=>docPrint(t,await ensure()),F8:()=>del(+(document.activeElement?.dataset?.i??-1)),
-  End:async()=>{if(await keep())fresh()},PageUp:()=>go({n:-1}),PageDown:()=>go({n:1}),Escape:async()=>{if(await keep()){L.close();ok()}}};
+  End:async()=>{if(await keep())fresh()},PageUp:()=>go({n:-1}),PageDown:()=>go({n:1}),Escape:async()=>{await keep();L.close();ok()}};
  if(t=='repair'||t=='purch')L.keys.F10=async()=>{const d=await ensure();await payDoc(t=='repair'?'AR':'AP',d.no);load(D[t].get(d.no))};
- if(t=='repair')L.keys['Ctrl+PageUp']=()=>{const p=findPlate(q('plate').value)?.plate;return p?go({n:-1,filter:d=>d.plate==p}):hint(L,'請先輸入車牌號碼',1)};
- if(t=='est')L.keys.F9=async()=>{const d=await ensure();L.close();ok();const x=structuredClone(d);for(const k of ['no','date','days','sum','tax','grand','rate'])delete x[k];await docScreen('repair',{...x,estNo:d.no})};
- L.focus=()=>q(lab?'plate':'vendor').focus();
+ if(t=='repair')L.keys['Ctrl+PageUp']=()=>{const p=findPlate(q('plate').value)?.plate;return p?go({n:-1,all:1,filter:d=>d.plate==p}):hint(L,'請先輸入車牌號碼',1)};
+ if(t=='est')L.keys.F9=async()=>{const d=await ensure();L.close();ok();const x=structuredClone(d);for(const k of ['no','date','days','sum','tax','grand','rate'])delete x[k];await docScreen('repair',{...x,estNo:d.no},kindOf(x))};
+ L.focus=()=>(aj?$('[data-i="0"][data-c="code"]',g):q(lab?'plate':'vendor')).focus();
  typeof init=='string'?load(D[t].get(init)):fresh(init)})}
 /* ---------- 收付款 ---------- */
 const PF=[{k:'disc',l:'－折讓金額',t:'num',min:0},{k:'deduct',l:'－扣分金額',t:'num',min:0},{k:'chq',l:'－實X支票',t:'num',min:0},{k:'chqNo',l:'　支票號碼',t:'code'},{k:'chqDue',l:'　到期日',t:'date'},{k:'cash',l:'－實X現金',t:'num',min:0}];

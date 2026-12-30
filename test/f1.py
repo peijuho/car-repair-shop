@@ -7,7 +7,7 @@ with sync_playwright() as p:
     g.click('.btns button:has-text("直接開始使用")');w(300);K.press('Escape');w(200)
     g.evaluate("commit([['put','pname',{code:'1',name:'四輪定位'}],['put','item',{code:'A1',name:'機油',price:300,cost:100}],['put','vendor',{code:'V1',name:'廠'}]])")
     bad=0
-    for scr,nm in (('1','維修單'),('2','估價單'),('3','進貨單')):
+    for scr,nm in (('1','維修單'),('4','估價單'),('6','進貨單')):
         g.click('[data-m="0"]');K.press(scr);w(200)
         for col in ('code','name'):
             for how in ('鍵盤','滑鼠'):
