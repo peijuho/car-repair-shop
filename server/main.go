@@ -2,8 +2,10 @@
 package main
 
 import (
+	"crypto/sha256"
 	"database/sql"
 	_ "embed"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -23,6 +25,9 @@ import (
 
 //go:embed web/index.html
 var page []byte
+
+// 這個 exe 內建畫面的版本（畫面內容的雜湊）。用來判斷已經在執行的是不是舊版。
+func ver() string { h := sha256.Sum256(page); return hex.EncodeToString(h[:6]) }
 
 const (
 	addr   = "127.0.0.1:18765"
@@ -341,6 +346,7 @@ func (a *app) handler(quit func()) http.Handler {
 		w.Write(page)
 	})
 	m.HandleFunc("/api/ping", func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, title) })
+	m.HandleFunc("/api/ver", func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, ver()) })
 	m.HandleFunc("/api/all", func(w http.ResponseWriter, r *http.Request) {
 		a.mu.Lock()
 		defer a.mu.Unlock()
@@ -425,7 +431,7 @@ func (a *app) handler(quit func()) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		o := r.Header.Get("Origin")
 		if r.Host != addr || (o != "" && o != "http://"+addr) ||
-			(strings.HasPrefix(r.URL.Path, "/api/") && r.URL.Path != "/api/ping" && r.Header.Get("X-Car") != "1") {
+			(strings.HasPrefix(r.URL.Path, "/api/") && r.URL.Path != "/api/ping" && r.URL.Path != "/api/ver" && r.Header.Get("X-Car") != "1") {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
@@ -442,18 +448,42 @@ func show() {
 
 func main() {
 	ln, err := net.Listen("tcp", addr)
-	if err != nil { // 已經在執行：直接開畫面
-		c := http.Client{Timeout: 3 * time.Second}
-		if r, e := c.Get(appURL + "api/ping"); e == nil {
-			b, _ := io.ReadAll(io.LimitReader(r.Body, 200))
-			r.Body.Close()
-			if string(b) == title {
-				show()
-				return
+	if err != nil { // 已經在執行：同一版就直接開畫面；舊版就請它先結束（會先備份），再由新版接手
+		c := http.Client{Timeout: 8 * time.Second}
+		get := func(p string) string {
+			r, e := c.Get(appURL + p)
+			if e != nil {
+				return ""
 			}
+			defer r.Body.Close()
+			if r.StatusCode != 200 {
+				return "?"
+			}
+			b, _ := io.ReadAll(io.LimitReader(r.Body, 200))
+			return string(b)
 		}
-		alert("無法啟動：連接埠 18765 被其他程式占用。\n請重新開機後再試。\n\n" + err.Error())
-		os.Exit(1)
+		if get("api/ping") != title {
+			alert("無法啟動：連接埠 18765 被其他程式占用。\n請重新開機後再試。\n\n" + err.Error())
+			os.Exit(1)
+		}
+		if get("api/ver") == ver() {
+			show()
+			return
+		}
+		q, _ := http.NewRequest("POST", appURL+"api/quit", strings.NewReader("{}"))
+		q.Header.Set("X-Car", "1")
+		q.Header.Set("Content-Type", "application/json")
+		if r, e := c.Do(q); e == nil {
+			r.Body.Close()
+		}
+		for i := 0; i < 50 && err != nil; i++ {
+			time.Sleep(200 * time.Millisecond)
+			ln, err = net.Listen("tcp", addr)
+		}
+		if err != nil {
+			alert("電腦上還開著舊版的汽車修護廠管理系統。\n請在舊版畫面按「編輯 → 結束系統」，再重新開啟新版。")
+			os.Exit(1)
+		}
 	}
 	dir := os.Getenv("CAR_DATA")
 	if dir == "" {
