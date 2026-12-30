@@ -1,6 +1,6 @@
 /* ---------- 列印 ---------- */
 function preview(html,size='A4'){const p=$('#print'),c={A4:'',land:'land',slip:'slip',zh3:'slip zh3'}[size],og=/class="og"/.test(html);
- const pg={A4:'size:A4 portrait;margin:12mm 10mm 14mm',land:'size:A4 landscape;margin:10mm 10mm 14mm',slip:'size:241mm 140mm;margin:6mm 12mm 8mm',zh3:'size:241mm 93mm;margin:5mm 12mm 5mm'}[size];
+ const pg={A4:'size:A4 portrait;margin:12mm 10mm 14mm',land:'size:A4 landscape;margin:10mm 10mm 14mm',slip:'size:241mm 140mm;margin:6mm 12mm 8mm',zh3:'size:241.3mm 93.13mm;margin:5mm 12mm 5mm'}[size];
  p.innerHTML=`<style>@page{${pg};${og?'':'@bottom-center{content:"第 " counter(page) " 頁，共 " counter(pages) " 頁";font-size:9pt}'}}</style><div class="tool"><button type="button" id="pgo">[F7] 列印</button><button type="button" id="pno">[Esc] 關閉</button><span>列印預覽</span></div><div class="paper ${c}">${html}</div>`;
  $('#pgo').onclick=doPrint;$('#pno').onclick=closePrint;p.classList.add('on');p.scrollTop=0;document.activeElement?.blur()}
 function closePrint(){$('#print').classList.remove('on');$('#print').innerHTML='';const L=layers.at(-1);L?.focus?.()}
@@ -9,7 +9,7 @@ const shopHead=t=>`<h1>${h(cfg('shop'))}</h1><div class="c">${[cfg('addr'),cfg('
 const cell=(c,v)=>c.num?(v===''||v==null?'':nf(v)):h(v);
 const tblHTML=(R)=>`<table><thead><tr>${R.cols.map(c=>`<th class="${c.num?'r':''}">${h(c.t)}</th>`).join('')}</tr></thead><tbody>${R.rows.map(r=>r.g!=null?`<tr class="g"><td colspan="${R.cols.length}">${h(r.g)}</td></tr>`:`<tr>${R.cols.map((c,i)=>`<td class="${c.num?'r':''}">${cell(c,r[i])}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${R.cols.length}">沒有符合的資料</td></tr>`}</tbody>${R.cols.some(c=>c.sum)?`<tfoot style="display:table-row-group"><tr>${R.cols.map((c,i)=>`<td class="${c.num?'r':''}">${c.sum?nf(sum(R.rows.filter(r=>!r.g),r=>r[i])):i?'':'合計'}</td>`).join('')}</tr></tfoot>`:''}</table>`;
 const C=(t,o='')=>({t,num:/[ns]/.test(o),sum:/s/.test(o)});
-/* 單據紙張：1.A4 2.中二刀(24×14cm) 3.中三刀(24×9.3cm)，都是橫式連續報表紙 */
+/* 單據紙張：1.A4 2.中二刀(24×14cm，5.5 吋) 3.中三刀(9½×11 吋分 3 張＝24.1×9.3cm，甲方用的)，都是橫式連續報表紙 */
 const ps=()=>({1:'A4',2:'slip',3:'zh3'})[cfg('paper')]||'A4';
 const money=v=>N(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 /* 照輸入畫面的版面列印：外框、標題、欄位位置與畫面相同 */
