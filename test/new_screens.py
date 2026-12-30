@@ -40,8 +40,8 @@ with sync_playwright() as p:
     F(cust='C01',lic='1070301',cc='1798',driver='示範駕駛',ctel='0900-111-222',zip='104',insKind='甲式',insCard='CARD-1',kind='自用小客車');K.press('F2');w(300);c=ev("D.cust.get('DEM-0001')")
     ok('客戶車輛：新欄位存檔',c['cust']=='C01' and c['lic']=='2018-03-01' and c['cc']==1798 and c['model']=='休旅車B款' and c['ctel']=='0900-111-222' and c['insKind']=='甲式' and c['insp'],c)
     ok('客戶車輛：客戶代號帶出公司名稱',g.locator('.layer:last-child [data-nm="cust"]').inner_text()=='示範物流公司');home()
-    # 維修單
-    menu(0,'1');t=top()
+    # 維修單（公司行號：車牌帶出客戶代號）
+    menu(0,'2');t=top()
     ok('維修單：稅別只列 1、2','(1.稅內含2.稅外加)' in t and '免稅' not in t and '下次保養' not in t)
     vis=ev("[...document.querySelectorAll('.layer:last-child .keys:not([hidden]) button')].map(b=>b.innerText)")
     ok('維修單：按鍵列照原樣',vis==['[F1]查詢','[F2]存檔','[F5]刪出貨單','[F7]列印','[Esc]退出','[End]新增','[F10]現金結帳','[F6]新增客戶車輛資料','[Ctrl]+[Page-Up]車牌號碼固定,找上一張維修單'],vis)

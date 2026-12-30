@@ -11,10 +11,11 @@ with sync_playwright() as p:
     n=lambda:g.locator('.pick').count();cell=lambda c:g.locator(f'[data-i="0"][data-c="{c}"]')
     def back():
         for _ in range(8):
-            if ev('layers.length')==1:return
+            if ev('layers.length')==1:
+                ev("Promise.all([...D.draft.keys()].map(k=>commit([['del','draft',k]])))");return
             K.press('Escape');w(80)
             if '要放棄' in ev('layers.at(-1).el.innerText'):K.press('y');w(80)
-    for k,nm in (('1','維修單'),('2','估價單'),('3','進貨單'),('4','退出單'),('5','訂貨單')):
+    for k,nm in (('1','個人維修單'),('2','公司行號維修單'),('3','保險公司維修單'),('4','估價單'),('5','採購訂單'),('6','進貨單'),('7','退出單'),('8','報價單'),('9','調整單')):
         for how in ('F1','點 [F1]','Enter','F2','點 [F2]'):
             g.click('[data-m="0"]');K.press(k);w(150);cell('code').click();K.type('機油')
             g.click(f'.keys [data-key={how[3:5]}]') if how[0]=='點' else K.press(how)

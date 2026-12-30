@@ -56,7 +56,7 @@ async def main():
   await g.fill('[data-k=cash]','700');await g.screenshot(path=S+'month.png');await K.press('F2');await w();await K.press('y');await w(200);await K.press('n');await w();print('due after',await g.inner_text('[data-o=due]'),await g.inner_text('[data-o=done]'),'paid',await ev(f"paidOf('AR','{no}')"))
   await K.press('Escape');await w()
   # purchase from order
-  await g.click('[data-m="0"]');await K.press('3');await w();o=await ev("all('order')[0].no");await g.fill('[data-k=orderNo]',o);await K.press('Enter');await w();await K.press('F2');await w(200);print('purch',await g.inner_text('.hint'),'remain',await ev("remain(all('order')[0]).length"),'bat',await ev("stock().get('BAT-01')"))
+  await g.click('[data-m="0"]');await K.press('6');await w();o=await ev("all('order')[0].no");await g.fill('[data-k=orderNo]',o);await K.press('Enter');await w();await K.press('F2');await w(200);print('purch',await g.inner_text('.hint'),'remain',await ev("remain(all('order')[0]).length"),'bat',await ev("stock().get('BAT-01')"))
   await K.press('Escape');await w()
   # estimate -> repair
   await K.press('2');await w();await K.press('PageUp');await w();await K.press('F9');await w(200);await K.press('F2');await w(200);print('est->rep',await g.inner_text('.hint'));await K.press('Escape');await w()

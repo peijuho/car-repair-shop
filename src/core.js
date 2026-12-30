@@ -28,7 +28,7 @@ function cn(n){n=R(n);if(!n)return'零元整';const d='零壹貳參肆伍陸柒�
  let z=false;for(let i=p.length-1;i>=0;i--){let q=p[i],t='';if(!q){z=true;continue}for(let k=3;k>=0;k--){const c=Math.floor(q/10**k)%10;if(c){if(z&&(s||t))t+='零';z=false;t+=d[c]+u[k]}else if(s||t)z=true}s+=t+g[i];z=q%10==0}
  return(neg?'負':'')+s+'元整'}
 /* ---------- 資料庫 ---------- */
-const TB={cust:'plate',vendor:'code',item:'code',insurer:'code',emp:'code',bad:'no',cat:'code',pname:'code',model:'code',feature:'code',addr:'code',repair:'no',est:'no',purch:'no',ret:'no',order:'no',pay:'no',cfg:'k'};
+const TB={cust:'plate',vendor:'code',item:'code',insurer:'code',emp:'code',bad:'no',cat:'code',pname:'code',model:'code',feature:'code',addr:'code',repair:'no',est:'no',purch:'no',ret:'no',order:'no',quote:'no',adj:'no',draft:'k',pay:'no',cfg:'k'};
 const D={};for(const t in TB)D[t]=new Map();
 let idb=null,V=0,_c={};
 /* 資料庫版：由本機程式（server/）提供，資料存成獨立的 car.db */
@@ -36,8 +36,8 @@ const SRV=location.protocol=='http:'&&location.port=='18765';let rev=0;
 async function api(p,body){let r;try{r=await fetch('/api/'+p,{method:body===undefined?'GET':'POST',headers:{'X-Car':'1'},body:body===undefined?undefined:JSON.stringify(body)})}catch{throw Error('資料庫程式沒有回應，這次沒有存檔。\n\n請不要關閉這個畫面：先點桌面的「汽車修護廠管理系統」圖示重新啟動，再回來這裡存檔一次。')}
  const j=await r.json().catch(()=>({error:'資料庫程式回應不正確'}));if(r.status==409)throw Object.assign(Error('資料已在另一個視窗更改過，這次沒有存檔。\n按確定後會重新載入最新資料，請再輸入一次。'),{reload:1});if(!r.ok)throw Error('存取失敗，資料沒有寫入：'+j.error);return j}
 const memo=(k,f)=>{if(_c.v!==V)_c={v:V};return _c[k]??=f()};
-function openDB(){if(SRV)return Promise.resolve({srv:1});return new Promise(ok=>{let done=r=>{done=()=>{};ok(r)};try{const q=indexedDB.open('car_repair_shop',1);
- q.onupgradeneeded=()=>{for(const t in TB)q.result.createObjectStore(t,{keyPath:TB[t]})};
+function openDB(){if(SRV)return Promise.resolve({srv:1});return new Promise(ok=>{let done=r=>{done=()=>{};ok(r)};try{const q=indexedDB.open('car_repair_shop',2);
+ q.onupgradeneeded=()=>{for(const t in TB)if(!q.result.objectStoreNames.contains(t))q.result.createObjectStore(t,{keyPath:TB[t]})};
  q.onsuccess=()=>done(q.result);q.onerror=()=>done(null);setTimeout(()=>done(null),6000)}catch{done(null)}})}
 async function loadAll(){if(!idb)return;if(SRV){const j=await api('all');for(const t in TB)D[t]=new Map((j.data[t]||[]).map(r=>[r[TB[t]],r]));rev=j.rev;V++;return}const tx=idb.transaction(Object.keys(TB));
  await Promise.all(Object.keys(TB).map(t=>new Promise((ok,no)=>{const q=tx.objectStore(t).getAll();q.onsuccess=()=>{D[t]=new Map(q.result.map(r=>[r[TB[t]],r]));ok()};q.onerror=()=>no(q.error)})));V++}
@@ -59,10 +59,13 @@ const lineSub=(t,l)=>hasLabor(t)?R(N(l.qty)*N(l.price)*(l.disc===''||l.disc==nul
 function totals(t,lines,tax,rate=cfg('rate')){const s=sum(lines,l=>lineSub(t,l)),r=N(rate)/100;
  if(tax==1)return{sum:s,tax:0,grand:s};if(tax==2){const x=R(s*r);return{sum:s,tax:x,grand:s+x}}return{sum:s,tax:0,grand:s}}
 const stock=()=>memo('stock',()=>{const m=new Map();for(const i of D.item.values())m.set(i.code,N(i.open));const a=(c,q)=>{if(c&&m.has(c))m.set(c,Math.round((m.get(c)+q)*1000)/1000)};
- for(const[t,s]of[['purch',1],['ret',-1],['repair',-1]])for(const d of D[t].values())for(const l of d.lines)a(l.code,s*N(l.qty));for(const b of D.bad.values())a(b.item,-N(b.qty));return m});
+ for(const[t,s]of[['purch',1],['ret',-1],['repair',-1],['adj',1]])for(const d of D[t].values())for(const l of d.lines)a(l.code,s*N(l.qty));for(const b of D.bad.values())a(b.item,-N(b.qty));return m});
 const payAmt=p=>N(p.disc)+N(p.deduct)+N(p.chq)+N(p.cash);
 const arKey=d=>d.ins?(D.insurer.has(d.ins)||!D.vendor.has(d.ins)?'I:':'V:')+d.ins:'P:'+d.plate;
 const comp=c=>D.insurer.get(c)||D.vendor.get(c);
+/* 維修單分三類：P 個人、V 公司行號（客戶廠商）、I 保險公司 */
+const kindOf=d=>!d.ins?'P':D.insurer.has(d.ins)||!D.vendor.has(d.ins)?'I':'V';
+const KIND={P:{t:'個人車輛維修資料建檔',n:'個人'},V:{t:'公司行號車輛維修資料建檔',n:'公司行號'},I:{t:'保險公司車輛維修資料建檔',n:'保險公司'}};
 /* 往來帳：指定單據的收付款先沖該單，月結款再由舊到新沖帳 */
 const ledger=dir=>memo('led'+dir,()=>{const L=new Map(),doc=new Map(),g=k=>{if(!L.has(k))L.set(k,{docs:[],pays:[],pool:0});return L.get(k)};
  const add=(k,no,date,amt,d,t)=>{const x={no,date,amt,direct:0,paid:0,d,t};g(k).docs.push(x);doc.set(no,x)};
