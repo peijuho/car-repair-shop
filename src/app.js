@@ -1,7 +1,7 @@
 /* ---------- 列印 ---------- */
-function preview(html,size='A4'){const p=$('#print'),c={A4:'',land:'land',slip:'slip',zh2:'zh2'}[size];
- const pg={A4:'size:A4 portrait;margin:12mm 10mm 14mm',land:'size:A4 landscape;margin:10mm 10mm 14mm',slip:'size:241mm 140mm;margin:6mm 12mm 8mm',zh2:'size:140mm 280mm;margin:6mm 5mm 9mm'}[size];
- p.innerHTML=`<style>@page{${pg};@bottom-center{content:"第 " counter(page) " 頁，共 " counter(pages) " 頁";font-size:9pt}}</style><div class="tool"><button type="button" id="pgo">[F7] 列印</button><button type="button" id="pno">[Esc] 關閉</button><span>列印預覽</span></div><div class="paper ${c}">${html}</div>`;
+function preview(html,size='A4'){const p=$('#print'),c={A4:'',land:'land',slip:'slip',zh3:'slip zh3'}[size],og=/class="og"/.test(html);
+ const pg={A4:'size:A4 portrait;margin:12mm 10mm 14mm',land:'size:A4 landscape;margin:10mm 10mm 14mm',slip:'size:241mm 140mm;margin:6mm 12mm 8mm',zh3:'size:241mm 93mm;margin:5mm 12mm 5mm'}[size];
+ p.innerHTML=`<style>@page{${pg};${og?'':'@bottom-center{content:"第 " counter(page) " 頁，共 " counter(pages) " 頁";font-size:9pt}'}}</style><div class="tool"><button type="button" id="pgo">[F7] 列印</button><button type="button" id="pno">[Esc] 關閉</button><span>列印預覽</span></div><div class="paper ${c}">${html}</div>`;
  $('#pgo').onclick=doPrint;$('#pno').onclick=closePrint;p.classList.add('on');p.scrollTop=0;document.activeElement?.blur()}
 function closePrint(){$('#print').classList.remove('on');$('#print').innerHTML='';const L=layers.at(-1);L?.focus?.()}
 const doPrint=()=>window.print();
@@ -9,8 +9,8 @@ const shopHead=t=>`<h1>${h(cfg('shop'))}</h1><div class="c">${[cfg('addr'),cfg('
 const cell=(c,v)=>c.num?(v===''||v==null?'':nf(v)):h(v);
 const tblHTML=(R)=>`<table><thead><tr>${R.cols.map(c=>`<th class="${c.num?'r':''}">${h(c.t)}</th>`).join('')}</tr></thead><tbody>${R.rows.map(r=>r.g!=null?`<tr class="g"><td colspan="${R.cols.length}">${h(r.g)}</td></tr>`:`<tr>${R.cols.map((c,i)=>`<td class="${c.num?'r':''}">${cell(c,r[i])}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${R.cols.length}">沒有符合的資料</td></tr>`}</tbody>${R.cols.some(c=>c.sum)?`<tfoot style="display:table-row-group"><tr>${R.cols.map((c,i)=>`<td class="${c.num?'r':''}">${c.sum?nf(sum(R.rows.filter(r=>!r.g),r=>r[i])):i?'':'合計'}</td>`).join('')}</tr></tfoot>`:''}</table>`;
 const C=(t,o='')=>({t,num:/[ns]/.test(o),sum:/s/.test(o)});
-/* 單據紙張：1.A4 2.中一刀(24×14cm) 3.中二刀(14×28cm) */
-const ps=()=>({1:'A4',2:'slip',3:'zh2'})[cfg('paper')]||'A4';
+/* 單據紙張：1.A4 2.中二刀(24×14cm) 3.中三刀(24×9.3cm)，都是橫式連續報表紙 */
+const ps=()=>({1:'A4',2:'slip',3:'zh3'})[cfg('paper')]||'A4';
 const money=v=>N(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 /* 照輸入畫面的版面列印：外框、標題、欄位位置與畫面相同 */
 function cardHTML(title,fs,val,cols=3){return`<div class="scr"><div class="st">【 ${[...title].join(' ')} 】</div><div class="sg${cols==3?'':' two'}">${fs.map(f=>!f?'<div></div>':f.sep?'<hr>':`<div class="${f.s3?'w3':f.s2?'w2':''}"><span>${f.l}:</span><b>${h(val(f))}</b></div>`).join('')}</div></div>`}
@@ -19,10 +19,23 @@ function fieldText(f,r){let v=show(f,r[f.k]);if(v===''||v==null)return'';v=Strin
  if(f.nm){const x=f.look=='comp'?comp(r[f.k]):D[f.look]?.get(r[f.k]);if(x)v+=' '+x.name}
  return f.n?v+' '+f.n:v}
 const shopLine=()=>`<div class="shop">${h(cfg('shop'))}　${h([cfg('tel')&&'電話 '+cfg('tel'),cfg('addr')].filter(Boolean).join('　'))}</div>`;
-function carPrint(t,d){const F=carF(t),pd=t=='repair'?paidOf('AR',d.no):0,o={sum:d.sum,tax:d.tax,grand:d.grand,paid:pd,unpaid:d.grand-pd};
- const val=f=>f.out?money(o[f.k]):f.k=='taxType'?`${d.taxType} (1.稅內含2.稅外加)`:fieldText(f,d);
- const rows=d.lines.map((l,i)=>`<tr><td>${String(i+1).padStart(2,'0')}</td><td>${h(l.code)}</td><td>${h(l.name)}</td><td class="r">${f1(l.qty)}</td><td class="r">${f1(l.price)}</td><td class="r">${l.disc??''}</td><td class="r">${N(l.labor)?h(l.labor):''}</td><td class="r">${f1(lineSub(t,l))}</td></tr>`).join('');
- preview(shopLine()+cardHTML(DC[t].t,F,val)+`<table class="lt"><thead><tr><th>NO</th><th>零件代號</th><th>品　　名</th><th class="r">數量</th><th class="r">單價</th><th class="r">折數</th><th class="r">工資</th><th class="r">小　計</th></tr></thead><tbody>${rows}</tbody></table><div class="cn">新臺幣 ${cn(d.grand)}</div>${cfg(t=='est'?'estNote':'note')?`<div class="note">${h(cfg(t=='est'?'estNote':'note'))}</div>`:''}<div class="sign"><div>客戶簽名 <span></span></div><div>經手人 <span></span></div></div>`,ps())}
+/* 維修單、估價單：照原系統印出來的單據格式（橫式連續報表紙）
+   上方：店名、單據名稱置中；左邊車牌、車主、公司；右邊單號、印表日期。下方：備註、修護人、客戶簽收、合計 */
+const qn=v=>{v=N(v);return Number.isInteger(v)?String(v):f1(v)};
+const twd=x=>{const[y,m,dd]=rd(x).split('/');return`${y}年 ${m} 月 ${dd} 日`};
+function carPrint(t,d){const sp=x=>[...String(x||'')].join(' '),it=c=>D.item.get(c)||{},note=cfg(t=='est'?'estNote':'note'),foot=cfg(t=='est'?'estFoot':'foot');
+ const co=d.ins?(comp(d.ins)?.name||d.ins):'',tech=d.tech?`${d.tech}　${D.emp.get(d.tech)?.name||''}`:'';
+ const rows=d.lines.map((l,i)=>{const x=it(l.code),rm=[N(l.labor)?'工資 '+qn(l.labor):'',l.disc!=null&&l.disc!==''&&N(l.disc)!=100?l.disc+' 折':''].filter(Boolean).join('　');
+  return`<tr><td>${String(i+1).padStart(2,'0')}</td><td>${h(l.code)}</td><td>${h(x.model||'')}</td><td>${h(l.name)}</td><td>${h(x.spec||'')}</td><td class="r">${qn(l.qty)}${h(x.unit||'')}</td><td class="r">${qn(l.price)}</td><td class="r">${qn(lineSub(t,l))}</td><td>${h(rm)}</td></tr>`}).join('');
+ const tot=(N(d.tax)?`稅金：${qn(d.tax)}　`:'')+`合計：${qn(d.grand)}`;
+ preview(`<div class="og"><div class="oh"><div></div><div class="oc">${h(sp(cfg('shop')))}</div><div></div>
+<div>車牌號碼：${h(d.plate)}　　車主名稱：${h(d.name)}</div><div class="oc">${sp(t=='est'?'車輛估價單':'車輛維修單')}</div><div></div>
+<div>公司名稱：${h(co)}</div><div class="oc">＊＊＊＊＊＊＊＊＊＊＊＊</div><div></div>
+<div></div><div class="ol">TEL：${h(cfg('tel'))}</div><div>單　　號：${h(d.no)}</div>
+<div></div><div class="ol">里程數：${d.km?nf(d.km):''}</div><div>印表日期：${twd(today())}</div></div>
+<table class="ot"><colgroup>${[5,13,14,20,11,7,8,9,13].map(w=>`<col style="width:${w}%">`).join('')}</colgroup><thead><tr><th>NO</th><th>零 件 代 號</th><th>適 用 車 種</th><th>名　　　稱</th><th>規　　格</th><th class="r">數量</th><th class="r">單價</th><th class="r">合計</th><th>備　　註</th></tr></thead><tbody>${rows}</tbody></table>
+${note?`<div class="on">=========　${h(note)}　=========</div>`:''}
+<div class="of"><span>${h(foot)}</span><span>修護人：${h(tech)}</span><span>客戶簽收：<i></i></span><span>${tot}</span></div></div>`,ps())}
 function docPrint(t,d){if(hasLabor(t))return carPrint(t,d);const lab=hasLabor(t),slip=ps(),T={repair:'車輛維修單',est:'估價單',purch:'進貨單',ret:'進貨退出單',order:'訂貨單'}[t];const kv=(a,b,w)=>`<div class="${w?'w':''}">${a}：${h(b)}</div>`;
  const x=D.cust.get(d.plate)||{},v=D.vendor.get(d.vendor)||{};
  const head=lab?kv('單號',d.no)+kv('日期',rd(d.date))+kv('維修人',D.emp.get(d.tech)?.name||d.tech)+kv('車牌號碼',d.plate)+kv('車主',d.name)+kv('電話',d.tel)+kv('車種',d.model)+kv('公里數',d.km?nf(d.km):'')+kv('地址',d.addr,1)+kv('檢驗日',rd(d.insp))+(d.ins?kv('公司',comp(d.ins)?.name||d.ins)+kv('賠案號碼',d.claim):'')+(d.note?kv('備註',d.note,1):'')
